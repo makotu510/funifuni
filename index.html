@@ -316,6 +316,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 <h1>ふにふに</h1>
 <div id="title">
  <h1>ふにふに</h1>
+ <div id="ver" style="font-size:12px;font-weight:900;color:#fff;opacity:.75;margin-top:-6px"></div>
  <p>キャラを選んでね</p>
  <div id="charSelect">
   <button data-char="0" class="selected">ルル<br><small>明るい星魔法</small></button>
@@ -920,7 +921,7 @@ async function settleAndClear(epoch=matchEpoch){
   const groupBonus=groups.reduce((s,g)=>s+Math.max(0,g.cells.length-4),0);
   const colorBonus=[0,0,3,6,12,24][groups.length]??24;
   const gained=cells.length*10*Math.max(1,chainBonus+groupBonus+colorBonus);
-  score+=gained;if(cpuOn){let oj=Math.floor(gained/marginDivisor());const cancel=Math.min(pendingPlayer,oj);pendingPlayer-=cancel;oj-=cancel;if(cancel>0)showCancel();if(onlineOn){if(oj>0)netSend({t:'ojama',n:oj,extra:[]})}else if(cpuTotalPlayers>2)distributeOjama('player',oj);else pendingCpu=Math.min(180,pendingCpu+oj);updateOjamaBar()}
+  score+=gained;if(cpuOn){let oj=Math.floor(gained/ojamaDivisor());const cancel=Math.min(pendingPlayer,oj);pendingPlayer-=cancel;oj-=cancel;if(cancel>0)showCancel();if(onlineOn){if(oj>0)netSend({t:'ojama',n:oj,extra:[]})}else if(cpuTotalPlayers>2)distributeOjama('player',oj);else pendingCpu=Math.min(180,pendingCpu+oj);updateOjamaBar()}
   for(const[x,y]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
    const nx=x+dx,ny=y+dy;
    if(nx>=0&&nx<COLS&&ny>=0&&ny<TOTAL&&board[ny][nx]===9)board[ny][nx]=-1;
@@ -941,11 +942,18 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 
 // ---- CPU battle ----
 const CPU_INTERVAL=[0,3400,1650,780]; // ms between CPU placements (weak/normal/strong), fall anim 700/550/260ms included in turn
-const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level
+const GAME_VERSION='1.0.0';
+const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
+// Firepower scaling by alive player count: 2P base, gradually weaker from 3P up
+// (full amount still sent to every opponent). Divisor multiplier / firepower:
+// 2P x1.0/100%, 3P x1.4/71%, 4P x1.8/56%, 5P x2.2/45%, 6P x2.6/38%.
+const OJAMA_COUNT_MULT=[0,1,1,1.4,1.8,2.2,2.6];
+function alivePlayerCount(){try{if(onlineOn)return Math.max(2,netAliveList().length);if(cpuOn)return Math.max(2,cpuAliveCount())}catch(e){}return 2}
+function ojamaDivisor(){const n=Math.min(6,alivePlayerCount());return Math.round(marginDivisor()*OJAMA_COUNT_MULT[n])}
 function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now():0;marginPauseAt=0;marginShownSec=-1;updateOjamaBar(true)}
-function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='おじゃま ÷'+marginDivisor();el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
+function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='おじゃま ÷'+ojamaDivisor();el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
 function tickMargin(now){if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner();updateOjamaBar(true)}else if(Math.floor(sec)!==marginShownSec){marginShownSec=Math.floor(sec);updateOjamaBar(true)}}
 let cpuOn=false,cpuLevel=2,onlineOn=false,cpuBoard=null,cpuQueue=[],cpuPiece=null,cpuTimer=null,cpuScore=0,pendingPlayer=0,pendingCpu=0,cpuBusy=false,mainCpuCrushCd=0;
 let cpuVisual=null,cpuFlash=new Set(),cpuLanded=new Map(),cpuParticles=[],cpuFallingOjama=[];const CPU_CELL=30;
@@ -1124,7 +1132,7 @@ async function cpuTurn(){
    gravityOn(cpuBoard);drawCpu();await sleep(cpuLevel===3?140:220);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   }
   cpuScore+=gained;
-  if(gained>0){let oj=Math.floor(gained/marginDivisor());const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
+  if(gained>0){let oj=Math.floor(gained/ojamaDivisor());const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
   if(pendingCpu>0){pendingCpu=await animateCpuOjama(pendingCpu,epoch);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}drawCpu()}
   if(cpuBoard[HIDDEN][2]!==-1||cpuBoard[HIDDEN-1][2]!==-1){cpuLose();cpuBusy=false;return}
   cpuSpawn();drawCpu();
@@ -1213,7 +1221,7 @@ function extraCpuTick(){
    c.board=best.board;
    if(best.chain>0){
     const gained=best.score||0;c.score+=gained;
-    let oj=Math.floor(gained/marginDivisor());
+    let oj=Math.floor(gained/ojamaDivisor());
     const cancel=Math.min(c.pending,oj);c.pending-=cancel;oj-=cancel;
     distributeOjama(idx,oj);
    }
@@ -1272,7 +1280,7 @@ function updateOjamaBar(force){
  if(cpuOn){
   const mob=innerWidth<=600;
   if(pendingPlayer>0)txt=(mob?'予告 ':'おじゃま予告 ')+ojamaIcons(pendingPlayer);
-  if(marginLevel>0)txt+=(txt?'　':'')+(mob?'マージン ÷':'マージンタイム ÷')+marginDivisor();
+  if(marginLevel>0)txt+=(txt?'　':'')+(mob?'マージン ÷':'マージンタイム ÷')+ojamaDivisor();
   else if(marginStartedAt){const remain=Math.max(0,Math.ceil(96-(performance.now()-marginStartedAt)/1000));txt+=(txt?'　':'')+(mob?'マージンあと':'マージンまであと')+remain+'秒'}
  }
  if(force||txt!==lastOjamaBarText){lastOjamaBarText=txt;$('ojamaBar').innerHTML=txt}
@@ -1357,7 +1365,7 @@ function loop(now){
  if(particles.length||landed.size||(guideOn&&guide))draw();
  if(cpuOn&&(cpuParticles.length||cpuLanded.size||cpuVisual||cpuFallingOjama.length))drawCpu();
  tickMargin(now);
- if(sec!==loop._sec){loop._sec=sec;$('time').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+(cpuOn&&marginLevel>0?' MT÷'+marginDivisor():'')}
+ if(sec!==loop._sec){loop._sec=sec;$('time').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+(cpuOn&&marginLevel>0?' MT÷'+ojamaDivisor():'')}
 }
 function togglePause(){
  if(onlineOn){$('speech').textContent='オンライン中は一時停止できないよ';return}
@@ -1410,6 +1418,7 @@ document.querySelectorAll('#charSelect button').forEach(btn=>btn.onclick=()=>{
  document.querySelectorAll('#charSelect button').forEach((b,i)=>{if(!b.querySelector('img')){const im=document.createElement('img');im.src=CHARACTERS[i].img;im.alt=CHARACTERS[i].name;b.prepend(im)}});$('chara').src=CHARACTERS[charIndex].img;const ec=CHARACTERS[(charIndex+1)%CHARACTERS.length];$('cpuChara').src=ec.img;$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name;$('charaName').textContent=CHARACTERS[charIndex].name;
  $('speech').textContent=CHARACTERS[charIndex].lines[0];/* constant part sway disabled for performance */
 });
+$('ver').textContent='ver'+GAME_VERSION;
 document.querySelector('#charSelect button.selected').click();
 document.querySelectorAll('#title>button').forEach(btn=>btn.onclick=()=>{
  ensureAudio();

@@ -356,6 +356,16 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 #skillInfo .skDesc{font-size:14px;margin-top:2px}
 #darkFx{position:absolute;inset:0;background:#05030d;opacity:0;pointer-events:none;transition:opacity .3s;z-index:5}
 #darkFx.on{opacity:.62}
+#debuffFx{position:absolute;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity .2s}
+#debuffFx.freeze{opacity:1;background:linear-gradient(160deg,#b3e5fc73,#0288d159),repeating-linear-gradient(115deg,transparent 0 18px,#e1f5fe59 18px 20px,transparent 20px 42px);box-shadow:inset 0 0 36px #b3e5fc,inset 0 0 10px #fff}
+#debuffFx.freeze::after{content:'❄ ❄ ❄';position:absolute;left:0;right:0;top:38%;text-align:center;font-size:44px;color:#e1f5fe;text-shadow:0 0 14px #29b6f6,3px 3px 0 #01579b;letter-spacing:14px}
+#debuffFx.fast{opacity:1;box-shadow:inset 0 0 0 4px #ff5252,inset 0 -52px 38px #ff525266}
+#debuffFx.reverse{opacity:1;box-shadow:inset 0 0 0 4px #ba68c8,inset 0 0 30px #ba68c866}
+#debuffBar{position:absolute;top:6px;left:50%;transform:translateX(-50%);z-index:8;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;width:97%;pointer-events:none}
+.debuffChip{background:#10051fe0;border:2px solid #ffe36e;color:#fff;font-weight:1000;font-size:13px;padding:3px 8px;text-shadow:2px 2px #000;white-space:nowrap}
+.debuffChip b{color:#ffe36e}
+#netNotice{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:90;background:#10051fe8;border:3px solid #ffe36e;color:#fff;font-weight:1000;font-size:18px;padding:12px 20px;text-shadow:2px 2px #000;display:none;max-width:92vw;text-align:center;cursor:pointer}
+@media(max-width:560px){.debuffChip{font-size:11px;padding:2px 5px}#netNotice{font-size:15px;padding:10px 14px}}
 .miniOpp .mGauge{width:100%;height:6px;border:1px solid #000;background:#171126;overflow:hidden}
 .miniOpp .mGauge i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ff3d81,#ffe36e)}
 .volRow{display:flex;align-items:center;gap:10px;width:min(420px,90vw);font-weight:1000;color:#fff;text-shadow:2px 2px #000}
@@ -487,7 +497,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 </style>
 </head>
 <body>
-<div id="fx"></div><div id="cancelFx"><span>相殺！</span></div><div id="marginFx"><div class="mt">マージンタイム！</div><div class="ms"></div></div><div id="resultFx"><img class="main" alt=""><img class="sub" alt=""><div class="big"></div><div class="line"></div></div>
+<div id="fx"></div><div id="cancelFx"><span>相殺！</span></div><div id="marginFx"><div class="mt">マージンタイム！</div><div class="ms"></div></div><div id="netNotice" role="alert"></div><div id="resultFx"><img class="main" alt=""><img class="sub" alt=""><div class="big"></div><div class="line"></div></div>
 <h1>ふにふに</h1>
 <div id="title">
  <section class="screen active" data-screen="title">
@@ -547,7 +557,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 <div id="padStatus" style="font-size:12px;font-weight:900;color:#ffd60a;min-height:16px"></div><div id="cutinPlayer" class="cutin player"><div class="band"><img alt=""><div class="txt"><div class="chainN"></div><div class="skill"></div></div></div></div><div id="cutinCpu" class="cutin cpu"><div class="band"><img alt=""><div class="txt"><div class="chainN"></div><div class="skill"></div></div></div></div>
 <div id="chain"></div><div id="ojamaBar"></div>
 <div id="wrap">
- <div id="boardBox"><canvas id="cv"></canvas><div id="darkFx"></div><div id="banner"></div><div id="msg"></div></div>
+ <div id="boardBox"><canvas id="cv"></canvas><div id="darkFx"></div><div id="debuffFx"></div><div id="debuffBar"></div><div id="banner"></div><div id="msg"></div></div>
  <div id="side">
   <div id="nextBox"><div class="nextLabel">NEXT</div><div id="next"></div><div class="nextLabel small">NEXT2</div><div id="next2"></div></div>
   <div id="charaBox">
@@ -642,6 +652,35 @@ let charIndex=0;let cpuCharIndex=1;
 let playerVoiceAudio=null,cpuVoiceAudio=null;
 const CHAIN_LINES=['','いくよ！','まだまだ！','いい感じ！','止まらないよ！','すごい、すごい！','大連鎖だよ〜！','もう止められない！','伝説の連鎖！'];
 
+
+// 技名バリエーション: キャラ×連鎖帯(2 / 3-4 / 5-6 / 7+)×3種。
+// カットインの縦書きに表示し、同じ連鎖数でも毎回同じにならない。
+const TECH_NAMES=[
+ [['星屑ステップ','きらめきショット','スターダスト・タップ'],['流星ラッシュ','星空ワルツ','ミーティア・ドロップ'],['銀河スパイラル','天の川フィーバー','コスモ・シャワー'],['宇宙開闢の星祭り','銀河大爆発','神話級スターフォール']],
+ [['月影の序曲','静寂の二重奏','ロジック・ステップ'],['凍結方程式','月光シンフォニー','冷徹なる連鎖式'],['絶対零度の証明','星図の支配者','フローズン・ドミノ'],['宇宙の理を解く者','永遠凍結の定理','月と星の最終楽章']],
+ [['ぷにステップ','太陽タップ','ひだまりジャンプ'],['ぷにぷにラッシュ','サンシャイン・バウンド','元気玉アタック'],['大行進フィーバー','太陽大爆発','ぷにぷに竜巻'],['宇宙一のぷに祭り','太陽神のぷにぷに','伝説のぷに大行進']],
+ [['雪片の舞','凛とした一撃','氷結ステップ'],['吹雪の序章','雪崩ラッシュ','結晶ワルツ'],['絶対零度ブレイク','冬将軍の進軍','ブリザード・ドミノ'],['永遠の冬の女王','世界凍結の儀式','氷河期の再来']],
+ [['紅葉ステップ','忍び足アタック','火の粉ショット'],['紅葉乱舞・序','爆炎手裏剣ラッシュ','くのいち旋風'],['大炎上スペシャル','嵐呼ぶ紅葉嵐','燃え盛る忍法帖'],['天まで燃える紅葉祭り','伝説の火遁大連鎖','世界一のくのいち乱舞']],
+ [['観測開始','データ収集','仮説ステップ'],['連鎖式・第一章','加速実験ラッシュ','理論値アプローチ'],['限界突破プロトコル','実験台大爆発','アルゴリズム・ドミノ'],['宇宙の法則を書き換える','証明完了・最終式','神の計算式']],
+ [['ぴょんステップ','耳ぴこアタック','もちもちタップ'],['ぴょんぴょんラッシュ','月面バウンド','うさぎ跳び連鎖'],['大ジャンプフィーバー','もちもち竜巻','月まで届く跳躍'],['宇宙うさぎ大行進','伝説のぴょん祭り','月面制覇ジャンプ']],
+ [['にゃんステップ','爪とぎアタック','魚影ショット'],['にゃんこラッシュ','毛玉フィーバー','三毛猫旋風'],['大暴れにゃんこ祭り','魚群リーチアタック','爪痕ドミノ'],['伝説の猫神降臨','月を掴むにゃんこ','神様の猫大行進']],
+ [['ピコステップ','演算開始','ドットショット'],['連鎖処理ラッシュ','加速演算モード','ピコピコ・ドミノ'],['出力限界突破','オーバーヒート寸前','ハイパービーム連射'],['宇宙規模の演算完了','伝説のプロセッサ','完全勝利プログラム']],
+ [['出航ステップ','波乗りアタック','潮風ショット'],['波浪ラッシュ','航海フィーバー','潮流ドミノ'],['大波スペシャル','嵐の航海日誌','津波アタック'],['世界中の海を制覇','伝説の大航海祭り','大海原の女王降臨']],
+ [['ふふんステップ','生意気タップ','ツインテール払い'],['からかいラッシュ','ハートブレイク序章','ざぁこステップ'],['ツインテール大旋風','生意気フィーバー','降参しちゃえば？'],['女王様の本気','世界中が夢中祭り','伝説のメスガキ降臨']],
+ [['夜の序曲','パラソルステップ','うふふアタック'],['闇色ワルツ','ゴスロリ旋風','素敵な悲鳴ラッシュ'],['夜の女王の舞踏会','ミッドナイト・ドミノ','永遠の夜への招待状'],['世界を闇に染める夜','私こそが夜そのもの','終焉のレクイエム']],
+ [['扇子ステップ','あらあらアタック','月影タップ'],['扇風ラッシュ','からかいワルツ','風騒ぎ連鎖'],['舞い踊る扇嵐','月夜の宴フィーバー','天女の舞・序章'],['月の女王の宴','天女降臨の舞','月夜は終わらない']],
+ [['ご奉仕ステップ','ぴょんタップ','メイドアタック'],['ぴょんぴょんご奉仕','メロメロラッシュ','バニー跳び連鎖'],['ご奉仕フィーバー本番','伝説のメイド見習い','ハート射抜きアタック'],['世界一可愛いメイド祭り','女王様メイド降臨','ご主人様陥落大作戦']],
+ [['優雅なステップ','ドリルタップ','おほほアタック'],['ゴールデンラッシュ','お嬢様旋風','優雅なる連鎖式'],['ドリルエレガンス本番','財力フィーバー','降参なさいなスペシャル'],['世界がひれ伏す舞踏会','伝説のお嬢様降臨','女王の即日配送祭り']],
+ [['診察ステップ','ドキドキタップ','脈拍アタック'],['鼓動ラッシュ','注射ラッシュ','ナース旋風'],['本気の治療開始','ドキドキフィーバー','手遅れスペシャル'],['世界中ドキドキ大作戦','伝説のナース降臨','女王様ナースの回診']],
+];
+const lastTechName={};
+function pickTechName(charIdx,chain){
+ const bands=TECH_NAMES[charIdx];if(!bands)return'';
+ const band=chain<=2?0:chain<=4?1:chain<=6?2:3;
+ const opts=bands[band];let name=opts[Math.floor(Math.random()*opts.length)];
+ if(opts.length>1&&name===lastTechName[charIdx])name=opts[(opts.indexOf(name)+1)%opts.length];
+ lastTechName[charIdx]=name;return name;
+}
 const CHAR_THEME=[['#ff8fb3','#c2185b','★'],['#7fd4ff','#1565c0','☾'],['#ffd54f','#ef6c00','☀'],['#b3e5fc','#0277bd','❄'],['#ffab91','#bf360c','🍁'],['#ce93d8','#6a1b9a','◆'],['#fff59d','#f9a825','♥'],['#ffccbc','#d84315','🐾'],['#80deea','#00838f','✦'],['#7fe7ff','#0277bd','⚓'],["#ff9ec7", "#c2185b", "♥"],["#b39ddb", "#4527a0", "☂"],["#ffab91", "#bf360c", "扇"],["#f8bbd0", "#ad1457", "🐰"],["#ffe082", "#f9a825", "♛"],["#ce93d8", "#6a1b9a", "✚"]];
 const charImgCache={};
 function charImg(i){if(!charImgCache[i]){const im=new Image();im.src=CHARACTERS[i].img;charImgCache[i]=im}return charImgCache[i]}
@@ -668,26 +707,26 @@ function pumpCpuCutin(){
  const wait=650-(performance.now()-lastCpuCutinAt);
  if(wait>0){cpuCutinTimer=setTimeout(()=>{cpuCutinTimer=null;pumpCpuCutin()},wait);return}
  const q=cpuCutinQueue.shift();lastCpuCutinAt=performance.now();
- renderCutin('cpu',q.ch,q.chain,q.useSkill,q.label);
+ renderCutin('cpu',q.ch,q.chain,q.useSkill,q.label,q.tech);
  if(q.onShow)try{q.onShow()}catch(e){}
  if(cpuCutinQueue.length)cpuCutinTimer=setTimeout(()=>{cpuCutinTimer=null;pumpCpuCutin()},650);
 }
-function showCutin(side,ch,chain,useSkill,onShow,label){
+function showCutin(side,ch,chain,useSkill,onShow,label,tech){
  if(chain<2||!ch)return; // 1連鎖はカットインなし（ボイス・セリフのみ）
  if(side==='cpu'){
   // 6人戦: 全相手のカットインを順番に出す。同じキャラの待機分は最新に差し替え、
   // 待機が溜まりすぎたら古い低連鎖から捨てて最新を優先する。
   cpuCutinQueue=cpuCutinQueue.filter(q=>q.ch!==ch);
-  cpuCutinQueue.push({ch,chain,useSkill,onShow,label});
+  cpuCutinQueue.push({ch,chain,useSkill,onShow,label,tech});
   while(cpuCutinQueue.length>5){
    let drop=0;for(let i=1;i<cpuCutinQueue.length;i++)if(cpuCutinQueue[i].chain<cpuCutinQueue[drop].chain)drop=i;
    cpuCutinQueue.splice(drop,1);
   }
   pumpCpuCutin();return;
  }
- renderCutin(side,ch,chain,useSkill,label);
+ renderCutin(side,ch,chain,useSkill,label,tech);
 }
-function renderCutin(side,ch,chain,useSkill,label){try{
+function renderCutin(side,ch,chain,useSkill,label,tech){try{
  const idx=CHARACTERS.indexOf(ch),th=CHAR_THEME[idx]||CHAR_THEME[0];
  const tier=chain>=7?4:chain>=5?3:chain>=3?2:1;
  const pool=cutinPools[side]||(cutinPools[side]=[]);
@@ -704,7 +743,7 @@ function renderCutin(side,ch,chain,useSkill,label){try{
   else sp.style.display='none';
  });
  el._chain.textContent=label||(chain+'連鎖！');
- el._skill.textContent=useSkill?ch.skill:'';el._skill.style.display=useSkill?'':'none';
+ el._skill.textContent=tech||(useSkill?ch.skill:'');el._skill.style.display=el._skill.textContent?'':'none';el._skill.style.fontSize=el._skill.textContent.length>=10?'clamp(24px,5vw,54px)':el._skill.textContent.length>=8?'clamp(28px,6vw,66px)':'';
  clearTimeout(el._hideTimer);
  el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
  if(chain>=5){document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}
@@ -744,7 +783,7 @@ function oppSay(charIdx,chain,isFinal=false,totalChain=chain){
  const useSkill=isFinal&&totalChain>=3;
  if(!$('cpuBox').classList.contains('hidden'))$('cpuSpeech').textContent=useSkill?ch.skill:ch.lines[Math.min(chain,10)-1];
  const voice=()=>{try{if(cpuVoiceAudio)cpuVoiceAudio.pause();cpuVoiceAudio=new Audio(VOICE_CLIPS[charIdx][useSkill?10:Math.min(chain,10)-1]);cpuVoiceAudio.volume=voiceVol()*.95;cpuVoiceAudio.playbackRate=1.12;(cpuVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}};
- if(chain>=2){try{showCutin('cpu',ch,chain,useSkill,voice)}catch(e){voice()}}
+ if(chain>=2){try{showCutin('cpu',ch,chain,useSkill,voice,null,pickTechName(charIdx,chain))}catch(e){voice()}}
  else voice();
 }
 function cpuSay(chain,isFinal=false,totalChain=chain){oppSay(cpuCharIndex,chain,isFinal,totalChain)}
@@ -752,7 +791,7 @@ function charaSay(chain,isFinal=false,totalChain=chain){
  const ch=CHARACTERS[charIndex];
  const useSkill=isFinal&&totalChain>=3;
  const line=useSkill?ch.skill:ch.lines[Math.min(chain,10)-1];
- $('speech').textContent=line;try{showCutin('player',ch,chain,useSkill)}catch(e){}
+ $('speech').textContent=line;try{showCutin('player',ch,chain,useSkill,null,null,pickTechName(charIndex,chain))}catch(e){}
  const img=$('chara');img.classList.add('excited');setTimeout(()=>img.classList.remove('excited'),450);
  try{
   if(playerVoiceAudio)playerVoiceAudio.pause();
@@ -794,6 +833,27 @@ let skillGauge=0,cpuGauge=0,skillResolving=false;
 let fxUntil={slow:0,fast:0,freeze:0,blind:0,dark:0,boost:0,fire:0,reverse:0,giant:0};
 let cpuFx={freeze:0,blind:0,dark:0,fast:0,boost:0,fire:0,slow:0,reverse:0,giant:0};
 const skillStats={player:0,cpu:0,extra:0,net:0};
+
+// ---- 敵スキル被弾表示: 誰の何を受けているか盤面上で分かるように ----
+let debuffSrc={}; // kind -> {char, until}
+const DEBUFF_LABELS={freeze:'❄ 凍結中',reverse:'⇄ 左右逆転',dark:'🌙 暗転',giant:'🔍 巨大化',fast:'⏩ 速落下',blind:'🙈 NEXT隠し',shuffle:'🌀 色入れ替え',mirror:'🌊 盤面反転',next:'🎲 NEXTぐちゃぐちゃ',delivery:'📦 おじゃま即日配送'};
+const INSTANT_DEBUFF={4:'shuffle',9:'mirror',10:'next',14:'delivery'};
+let lastDebuffHtml=null;
+function noteDebuff(kind,charIdx,until){debuffSrc[kind]={char:charIdx,until};updateDebuffUI(true)}
+function noteInstantDebuff(charIdx){const k=INSTANT_DEBUFF[charIdx];if(k)noteDebuff(k,charIdx,performance.now()+2600)}
+function updateDebuffUI(force){
+ const bar=$('debuffBar'),fx=$('debuffFx');if(!bar||!fx)return;
+ const now=performance.now();let html='';
+ for(const kind in DEBUFF_LABELS){
+  const until=Math.max(fxUntil[kind]||0,(debuffSrc[kind]||{}).until||0);
+  if(until<=now)continue;
+  const src=debuffSrc[kind]&&CHARACTERS[debuffSrc[kind].char]?CHARACTERS[debuffSrc[kind].char].name+'の':'';
+  html+='<span class="debuffChip"><b>'+src+'</b>'+DEBUFF_LABELS[kind]+' '+Math.ceil((until-now)/1000)+'秒</span>';
+ }
+ if(force||html!==lastDebuffHtml){lastDebuffHtml=html;bar.innerHTML=html}
+ const cls=fxActive(fxUntil.freeze)?'freeze':fxActive(fxUntil.fast)?'fast':fxActive(fxUntil.reverse)?'reverse':'';
+ if(fx.className!==cls)fx.className=cls;
+}
 function skillOn(){return ruleMode==='skill'&&cpuOn}
 function fxActive(until){return performance.now()<until}
 function gaugeBoostOf(side,idx){
@@ -873,9 +933,9 @@ function addPendingTo(desc,n){
  else if(extraCpus[desc]){extraCpus[desc].pending=Math.min(180,extraCpus[desc].pending+n)}
  updateOjamaBar(true);
 }
-function debuffTarget(desc,kind,ms){
+function debuffTarget(desc,kind,ms,srcChar){
  const until=performance.now()+ms;
- if(desc==='player'){fxUntil[kind]=Math.max(fxUntil[kind]||0,until);updateSide()}
+ if(desc==='player'){fxUntil[kind]=Math.max(fxUntil[kind]||0,until);noteDebuff(kind,srcChar,fxUntil[kind]);updateSide()}
  else if(desc==='main'){cpuFx[kind]=Math.max(cpuFx[kind]||0,until)}
  else if(extraCpus[desc]){const c=extraCpus[desc];c.fx=c.fx||{};c.fx[kind]=Math.max(c.fx[kind]||0,until)}
 }
@@ -987,7 +1047,7 @@ function activateSkill(side,idx){
     for(let y=0;y<TOTAL;y++)for(let x=0;x<COLS;x++)if(cpuBoard[y][x]>=0)cpuLanded.set(x+','+y,performance.now())}
    else{extraCpus[idx].boostUntil=until;extraCpus[idx].fx=extraCpus[idx].fx||{};extraCpus[idx].fx.slow=until}
    break}
-  case 3:hitOpponents(d=>debuffTarget(d,'freeze',3500));break; // ユキ: 雪だるま
+  case 3:hitOpponents(d=>debuffTarget(d,'freeze',3500,charIdx));break; // ユキ: 雪だるま
   case 4:{ // カエデ: おじゃま+敵盤面の色をこっそり入れ替え
    hitOpponents(d=>addPendingTo(d,skillOjamaAmount(6)));
    hitOppBoards((d,b)=>shuffleBoardColors(b,4));
@@ -1006,7 +1066,7 @@ function activateSkill(side,idx){
    mirrorBoard(ownBoard);
    for(let x=0;x<COLS;x++)ownBoard[TOTAL-1][x]=-1;
    gravityOn(ownBoard);boardChanged=true;break}
-  case 7:hitOpponents(d=>debuffTarget(d,'reverse',8000));break; // ミケ: 猫が操作盤で寝た
+  case 7:hitOpponents(d=>debuffTarget(d,'reverse',8000,charIdx));break; // ミケ: 猫が操作盤で寝た
   case 8:{ // ピコ: コピペ暴走で増殖
    let n=0;
    for(let x=0;x<COLS&&n<6;x++){
@@ -1026,7 +1086,7 @@ function activateSkill(side,idx){
   case 10:{ // ノア: ゲージ奪取+敵NEXTぐちゃぐちゃ
    hitOpponents(d=>{drainGaugeOf(d,30);rerollQueue(queueOfDesc(d));if(d==='player')updateSide()});
    addSelfGauge(20);break}
-  case 11:hitOpponents(d=>{debuffTarget(d,'dark',8000);debuffTarget(d,'giant',8000)});break; // ヴィオラ
+  case 11:hitOpponents(d=>{debuffTarget(d,'dark',8000,charIdx);debuffTarget(d,'giant',8000,charIdx)});break; // ヴィオラ
   case 12:{ // カグヤ: 扇であおいで1列ずれる+染める
    for(let y=0;y<TOTAL;y++){const row=ownBoard[y].slice();for(let x=0;x<COLS;x++)ownBoard[y][x]=row[(x+COLS-1)%COLS]}
    const top=topColors(ownBoard)[0];
@@ -1046,13 +1106,14 @@ function activateSkill(side,idx){
    hitOpponents(d=>{addPendingTo(d,skillOjamaAmount(6));drainGaugeOf(d,20)});
    addSelfGauge(10);break}
   case 15:{ // メル: 注射で敵の組ぷよの色が変わる+速落下
-   hitOpponents(d=>{debuffTarget(d,'fast',6000);
+   hitOpponents(d=>{debuffTarget(d,'fast',6000,charIdx);
     const a=randColor();let c;do{c=randColor()}while(c===a);
     if(d==='player'&&piece){piece.a=a;piece.b=c;draw()}
     else if(d==='main'&&cpuPiece){cpuPiece.a=a;cpuPiece.b=c;drawCpu()}
     else if(typeof d==='number'&&extraCpus[d])extraCpus[d].queue[0]=[a,c]});
    break}
  }
+ if(opps.includes('player'))noteInstantDebuff(charIdx);
  updateOjamaBar(true);
  if(onlineOn&&side==='player'){
   netSend({t:'skill',char:charIdx,target:SKILL_TARGETED.has(charIdx),amt:netAmt});
@@ -1092,9 +1153,11 @@ function applyNetSkill(m){
   case 10:skillGauge=Math.max(0,skillGauge-30);rerollQueue(queue);updateSkillUI();updateSide();break;
   case 11:fxUntil.dark=performance.now()+8000;fxUntil.giant=performance.now()+8000;break;
   case 14:dropOjama(board,6);pendingPlayer=Math.min(180,pendingPlayer+(m.amt||skillOjamaAmount(6)));skillGauge=Math.max(0,skillGauge-20);updateSkillUI();settlePlayerBoardChanged();sfx('ojamaWarn');break;
-  case 15:{fxUntil.fast=performance.now()+6000;if(piece){const a=randColor();let c;do{c=randColor()}while(c===a);piece.a=a;piece.b=c;draw()}break}
+   case 15:{fxUntil.fast=performance.now()+6000;if(piece){const a=randColor();let c;do{c=randColor()}while(c===a);piece.a=a;piece.b=c;draw()}break}
  }
- updateOjamaBar(true);
+ for(const kind of['freeze','reverse','dark','giant','fast'])if(fxActive(fxUntil[kind]))noteDebuff(kind,m.char,fxUntil[kind]);
+  noteInstantDebuff(m.char);
+  updateOjamaBar(true);
 }
 // CPU skill timing: fire when in danger, under pressure, or sometimes just
 // because it's ready. Weak CPU hesitates a lot.
@@ -1417,7 +1480,7 @@ function reset(){
  queue=[newPair(),newPair(),newPair()];
  particles=[];landed.clear();fallingOjama=[];flashCells.clear();guide=null;soft=false;lockAt=0;if(typeof cpuVisual!=='undefined'){cpuVisual=null;cpuFlash.clear();cpuParticles=[];cpuFallingOjama=[]}
  score=0;maxChain=0;state='play';startedAt=performance.now();elapsedBeforePause=0;pausedAt=0;
- skillGauge=0;fxUntil={slow:0,fast:0,freeze:0,blind:0,dark:0,boost:0,fire:0,reverse:0,giant:0};skillStats.player=0;skillStats.cpu=0;skillStats.extra=0;skillStats.net=0;updateSkillUI();
+ skillGauge=0;fxUntil={slow:0,fast:0,freeze:0,blind:0,dark:0,boost:0,fire:0,reverse:0,giant:0};debuffSrc={};updateDebuffUI(true);skillStats.player=0;skillStats.cpu=0;skillStats.extra=0;skillStats.net=0;updateSkillUI();
  $('msg').style.display='none';$('chain').textContent='';
  spawn();updateSide();draw();
 }
@@ -1430,17 +1493,29 @@ function valid(p){
 }
 function spawn(){
  const pair=queue.shift();queue.push(newPair());
- piece={x:2,y:HIDDEN-1,rot:0,a:pair[0],b:pair[1]};
+ piece={x:2,y:HIDDEN-1,rot:0,a:pair[0],b:pair[1],groundAt:0,lowY:HIDDEN-1};
  lastFall=performance.now();lockAt=0;
  if(!valid(piece)){gameOver();return}
  maybeAutoSkill('player'); // safe moment: previous placement fully resolved
  computeGuide();updateSide();
 }
+
+// 回し対策（本家同様）: 接地したまま移動・回転でロック猶予を
+// リセットできるのは接地から一定時間まで。それを過ぎたら、
+// 回し続けても強制的に設置される。より低い段へ落ちたら猶予は回復。
+const LOCK_DELAY=450,LOCK_RESET_WINDOW=1800,LOCK_FORCE_MS=2300;
+function lockResetAllowed(){
+ if(!piece||canFall())return true;
+ const now=performance.now();
+ if(!piece.groundAt)piece.groundAt=now;
+ return now-piece.groundAt<LOCK_RESET_WINDOW;
+}
+function noteMoveRotate(){if(lockResetAllowed())lockAt=0;else if(!lockAt)lockAt=performance.now()}
 function move(dx){
  if(state!=='play'||fxActive(fxUntil.freeze))return;
  if(fxActive(fxUntil.reverse))dx=-dx; // ミケ: 猫が操作盤で寝ている
  const p={...piece,x:piece.x+dx};
- if(valid(p)){piece=p;lockAt=0;sfx('move');draw()}
+ if(valid(p)){piece=p;noteMoveRotate();sfx('move');draw()}
 }
 function rotate(dir=1){
  if(state!=='play'||fxActive(fxUntil.freeze))return;
@@ -1448,23 +1523,23 @@ function rotate(dir=1){
  // would let the pair jump over a one-column wall into the space beyond.
  for(const kick of[0,-1,1]){
   const p={...piece,rot:(piece.rot+dir+4)%4,x:piece.x+kick};
-  if(valid(p)){piece=p;lockAt=0;sfx('rotate');draw();return}
+  if(valid(p)){piece=p;noteMoveRotate();sfx('rotate');draw();return}
  }
  // Floor kick: lift one cell if needed.
  const p={...piece,rot:(piece.rot+dir+4)%4,y:piece.y-1};
- if(valid(p)){piece=p;lockAt=0;sfx('rotate');draw();return}
+ if(valid(p)){piece=p;noteMoveRotate();sfx('rotate');draw();return}
  // Quick turn: wedged in a one-column gap (or blocked above/below while
  // horizontal), so no 90-degree rotation fits. Flip 180 degrees in place:
  // the axis puyo moves into the sub puyo's cell and vice versa, swapping
  // the pair top-to-bottom (or left-to-right) within the same two cells.
  const sub=cellsOf(piece)[1];
  const q={...piece,rot:(piece.rot+2)%4,x:sub.x,y:sub.y};
- if(valid(q)){piece=q;lockAt=0;sfx('rotate');draw()}
+ if(valid(q)){piece=q;noteMoveRotate();sfx('rotate');draw()}
 }
 function canFall(){return valid({...piece,y:piece.y+1})}
 function stepDown(manual=false){
  if(state!=='play')return;
- if(canFall()){piece.y++;if(manual)score+=1;lockAt=0}
+ if(canFall()){piece.y++;if(piece.y>piece.lowY){piece.lowY=piece.y;piece.groundAt=0}if(manual)score+=1;lockAt=0}
  else if(!lockAt)lockAt=performance.now();
  draw();updateSide();
 }
@@ -1548,7 +1623,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 
 // ---- CPU battle ----
 const CPU_INTERVAL=[0,3400,1650,780]; // ms between CPU placements (weak/normal/strong), fall anim 700/550/260ms included in turn
-const GAME_VERSION='1.4.2';
+const GAME_VERSION='1.5.0';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1559,8 +1634,8 @@ const OJAMA_COUNT_MULT=[0,1,1,1.6,2.2,2.9,3.8];
 function alivePlayerCount(){try{if(onlineOn)return Math.max(2,netAliveList().length);if(cpuOn)return Math.max(2,cpuAliveCount())}catch(e){}return 2}
 function ojamaDivisor(){const n=Math.min(6,alivePlayerCount());return Math.round(marginDivisor()*OJAMA_COUNT_MULT[n])}
 function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now():0;marginPauseAt=0;marginShownSec=-1;updateOjamaBar(true)}
-function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='おじゃま ÷'+ojamaDivisor();el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
-function tickMargin(now){if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner();updateOjamaBar(true)}else if(Math.floor(sec)!==marginShownSec){marginShownSec=Math.floor(sec);updateOjamaBar(true)}}
+function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='';el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
+function tickMargin(now){if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner()}}
 let cpuOn=false,cpuLevel=2,onlineOn=false,cpuBoard=null,cpuQueue=[],cpuPiece=null,cpuTimer=null,cpuScore=0,pendingPlayer=0,pendingCpu=0,cpuBusy=false,mainCpuCrushCd=0;
 let cpuVisual=null,cpuFlash=new Set(),cpuLanded=new Map(),cpuParticles=[],cpuFallingOjama=[];const CPU_CELL=30;
 const cpuCv=document.getElementById('cpuCv'),cpuCtx=cpuCv.getContext('2d');
@@ -1934,8 +2009,7 @@ function updateOjamaBar(force){
  if(cpuOn){
   const mob=innerWidth<=600;
   if(pendingPlayer>0)txt=(mob?'予告 ':'おじゃま予告 ')+ojamaIcons(pendingPlayer);
-  if(marginLevel>0)txt+=(txt?'　':'')+(mob?'マージン ÷':'マージンタイム ÷')+ojamaDivisor();
-  else if(marginStartedAt){const remain=Math.max(0,Math.ceil(96-(performance.now()-marginStartedAt)/1000));txt+=(txt?'　':'')+(mob?'マージンあと':'マージンまであと')+remain+'秒'}
+  // マージンタイムの残り秒数・除数は表示しない（知ると連鎖を温存してしまうため）
  }
  if(force||txt!==lastOjamaBarText){lastOjamaBarText=txt;$('ojamaBar').innerHTML=txt}
  if(cpuOn){const ci='SCORE '+cpuScore.toLocaleString()+(pendingCpu>0?' / おじゃま'+pendingCpu+'個送る！':'')+(skillOn()?' / スキル'+Math.floor(onlineOn?(([...netPlayers.values()].find(p=>p.id!==netId&&!p.gone&&(!teamMode||p.team!==playerTeam))||{}).gauge||0):cpuGauge)+'%':'');if(force||ci!==lastCpuInfoText){lastCpuInfoText=ci;$('cpuInfo').textContent=ci}}
@@ -2012,12 +2086,24 @@ function updateSide(){
 }
 function loop(now){
  requestAnimationFrame(loop);
+ const dt=loop._lastNow?Math.min(100,now-loop._lastNow):0;loop._lastNow=now;
+ if(state==='play'&&piece&&fxActive(fxUntil.freeze)){
+  // 凍結中は回し猶予の時計も止める（解けた瞬間に強制設置されないように）
+  if(piece.groundAt)piece.groundAt+=dt;
+  if(lockAt)lockAt+=dt;
+  lastFall=now;
+ }
  if(state==='play'&&piece&&!fxActive(fxUntil.freeze)){
   let interval=soft?45:Number($('speed').value);
   if(!soft){if(fxActive(fxUntil.slow))interval*=1.7;else if(fxActive(fxUntil.fast))interval*=0.45}
   if(now-lastFall>=interval){lastFall=now;stepDown(soft)}
-  if(lockAt&&now-lockAt>450)lockPiece();
+  if(piece&&state==='play'&&!canFall()){
+   if(!piece.groundAt)piece.groundAt=now;
+   if(now-piece.groundAt>=LOCK_FORCE_MS)lockPiece();
+   else if(lockAt&&now-lockAt>LOCK_DELAY)lockPiece();
+  }else if(lockAt&&now-lockAt>LOCK_DELAY)lockPiece();
  }
+ if(!loop._debuffAt||now-loop._debuffAt>120){loop._debuffAt=now;updateDebuffUI()}
  const darkEl=$('darkFx');if(darkEl){const on=fxActive(fxUntil.dark);if(on!==darkEl.classList.contains('on'))darkEl.classList.toggle('on',on)}
  const elapsed=state==='pause'?elapsedBeforePause:elapsedBeforePause+(now-startedAt);
  const sec=Math.max(0,Math.floor(elapsed/1000));
@@ -2026,12 +2112,12 @@ function loop(now){
  if(particles.length||landed.size||(guideOn&&guide))draw();
  if(cpuOn&&(cpuParticles.length||cpuLanded.size||cpuVisual||cpuFallingOjama.length))drawCpu();
  tickMargin(now);
- if(sec!==loop._sec){loop._sec=sec;if(queue)updateSide();$('time').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+(cpuOn&&marginLevel>0?' MT÷'+ojamaDivisor():'')}
+ if(sec!==loop._sec){loop._sec=sec;if(queue)updateSide();$('time').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 }
 function togglePause(){
  if(onlineOn){$('speech').textContent='オンライン中は一時停止できないよ';return}
  if(state==='play'){state='pause';marginPauseAt=performance.now();elapsedBeforePause+=performance.now()-startedAt;$('msg').textContent='一時停止中（Pキー／OPTIONSで再開）';$('msg').style.display='flex'}
- else if(state==='pause'){state='play';if(marginStartedAt&&marginPauseAt)marginStartedAt+=performance.now()-marginPauseAt;marginPauseAt=0;startedAt=performance.now();lastFall=performance.now();$('msg').style.display='none'}
+ else if(state==='pause'){state='play';const pauseDur=marginPauseAt?performance.now()-marginPauseAt:0;if(marginStartedAt&&marginPauseAt)marginStartedAt+=pauseDur;marginPauseAt=0;if(piece&&piece.groundAt)piece.groundAt+=pauseDur;if(lockAt)lockAt+=pauseDur;startedAt=performance.now();lastFall=performance.now();$('msg').style.display='none'}
 }
 addEventListener('keydown',e=>{
  if(['ArrowLeft','ArrowRight','ArrowDown','Space'].includes(e.code))e.preventDefault();
@@ -2377,24 +2463,40 @@ function netJoin(){
  netConnect(0);
 }
 function netCheckTimeouts(){
- if(!netStarted)return;
+ if(!onlineOn)return;
  const now=performance.now();
+ const limit=netPhase==='lobby'?20000:12000;
  for(const p of netPlayers.values()){
-  if(p.id!==netId&&!p.gone&&now-p.lastSeen>12000)netPlayerGone(p.id,true);
+  if(p.id!==netId&&!p.gone&&now-p.lastSeen>limit)netPlayerGone(p.id,true);
  }
+}
+
+let netNoticeTimer=null;
+function showNetNotice(text){
+ const el=$('netNotice');if(!el)return;
+ el.textContent=text;el.style.display='block';
+ clearTimeout(netNoticeTimer);
+ netNoticeTimer=setTimeout(()=>{el.style.display='none'},6000);
+ el.onclick=()=>{el.style.display='none'};
+}
+// ホストがいなくなったら、ゲスト側もロビー／対戦を終了してタイトルへ戻す。
+function netEndByHostGone(){
+ if(!onlineOn||netIsHost)return;
+ netLeave();
+ teamMode=false;updateTeamBadge();ruleMode='normal';updateSkillUI();
+ matchEpoch++;cpuBusy=false;clearInterval(cpuTimer);clearInterval(extraTimer);
+ extraCpus=[];cpuTotalPlayers=2;cpuOn=false;resetMargin(false);
+ $('cpuBox').classList.add('hidden');$('multiBox').classList.add('hidden');
+ state='title';piece=null;$('msg').style.display='none';
+ $('title').style.display='flex';showScreen('title');
+ showNetNotice('ホストが退出したため終了しました');
 }
 function netPlayerGone(id,silent){
  const p=netPlayers.get(id);if(!p||p.gone)return;
  p.gone=true;const wasAlive=p.alive;p.alive=false;
+ if(id===netHostId&&id!==netId){netEndByHostGone();return}
  if(netPhase==='lobby'){
-  if(id===netHostId&&id!==netId)netLobbyNote='ホストが退出したよ。「もどる」で戻ってね';
   netBroadcastRoster();renderOnlineLobby();return;
- }
- if(id===netHostId){
-  // host left mid-match: remaining players continue; first remaining becomes host
-  const rest=netRoster().map(r=>r.id).sort();
-  if(rest.length){netHostId=rest[0];netIsHost=(netHostId===netId)}
-  if(netOver)showOnlineResult(netLastWin,netLastWinner?netLastWinner+'の勝ち！':'');
  }
  if(wasAlive)netCheckEnd();
  drawMulti();
@@ -2624,7 +2726,7 @@ window.__funi={get state(){return state},get screen(){return titleScreen},get fl
  setChar:i=>{charIndex=i;document.querySelectorAll('#charSelect button').forEach((b,j)=>b.classList.toggle('selected',j===i));$('chara').src=CHARACTERS[i].img;$('charaName').textContent=CHARACTERS[i].name;updateSkillInfo();updateSkillUI()},
  setCpuChar:i=>{cpuCharIndex=i;netUpdateOppLabel()},
  cpuTurn:()=>cpuTurn(),extraTick:()=>extraCpuTick(),gameOver:()=>gameOver(),cpuLose:()=>cpuLose(),
- score:()=>score,version:()=>GAME_VERSION,guide:()=>guide?{x:guide.x,rot:guide.rot,chain:guide.chain}:null,maxChain:()=>maxChain};
+ score:()=>score,version:()=>GAME_VERSION,techName:(i,c)=>pickTechName(i,c),techCount:()=>TECH_NAMES.flat(2).length,margin:()=>({level:marginLevel,divisor:ojamaDivisor(),bar:$('ojamaBar').textContent,time:$('time').textContent}),debuff:()=>({bar:$('debuffBar').textContent,fxClass:$('debuffFx').className}),lock:()=>piece?{groundAt:piece.groundAt,lowY:piece.lowY,lockAt}:null,guide:()=>guide?{x:guide.x,rot:guide.rot,chain:guide.chain}:null,maxChain:()=>maxChain};
 
 reset();state='title';resize();requestAnimationFrame(loop);setInterval(drawCpu,400);
 </script>

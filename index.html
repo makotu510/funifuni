@@ -443,6 +443,8 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 #teamPanel .teamRow{justify-content:center}
 #teamPanel .teamRow.wide{grid-column:1/-1}
 @media(max-width:600px){#teamPanel,#onlineLobby{padding:5px 6px}.lobbyRow{font-size:13px}#title #teamPanel button,#title #onlineLobby button{font-size:12px;padding:5px 8px}.teamRow .who{min-width:64px}}
+.hostRuleRow{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0}
+#onlineLobby button.sel{outline:3px solid #fff;background:linear-gradient(180deg,#ffe36e,#f6a94e)!important;color:#24113d!important}
 </style>
 </head>
 <body>
@@ -482,15 +484,6 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
   <p style="font-weight:900;color:#fff;text-shadow:2px 2px #000;margin:0">スキルバトル：連鎖でゲージを溜めて、キャラ固有スキルを発動！</p>
   <button class="backBtn" data-back="mode">もどる</button>
  </section>
-  <section class="screen" data-screen="onlineRule">
-   <h2>オンラインのルール</h2>
-   <button data-onrule="normal" class="bigBtn sel">通常</button>
-   <button data-onrule="skill" class="bigBtn">スキルバトル</button>
-   <button id="onlineTeamBtn" class="bigBtn">チーム戦：OFF</button>
-   <p style="font-weight:900;color:#fff;text-shadow:2px 2px #000;margin:0;max-width:92vw">チーム戦：あか／あおに分かれて対戦。味方にはおじゃまが飛ばないよ。<br>チーム分けはキャラ選択画面で各自決められるよ</p>
-   <button id="onlineRuleOkBtn" class="bigBtn">部屋を作る・入るへ</button>
-   <button class="backBtn" data-back="title">もどる</button>
-  </section>
  <section class="screen" data-screen="char">
   <h2>キャラを選んでね</h2>
   <div id="charSelect"></div>
@@ -503,7 +496,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
  <section class="screen" data-screen="online">
   <h2>オンライン対戦</h2>
   <div id="onlinePanel">
-   <p>友達と部屋コードで対戦</p><div id="onlineRuleLabel" style="font-weight:900;color:#ffe36e"></div>
+   <p>友達と部屋コードで対戦</p><div id="onlineHostNote" style="font-weight:900;color:#ffe36e">ルールは部屋のホストが決めるよ</div>
    <button id="hostBtn">部屋を作る</button>
    <div id="roomCodeBox" class="hidden"><div>部屋コード（友達に教えてね）</div><input id="roomCode" readonly><button id="copyCodeBtn">コードをコピー</button></div>
    <div class="onlineJoin"><input id="joinCode" placeholder="4桁コード" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><button id="joinBtn">コードで入る</button></div>
@@ -1516,7 +1509,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 
 // ---- CPU battle ----
 const CPU_INTERVAL=[0,3400,1650,780]; // ms between CPU placements (weak/normal/strong), fall anim 700/550/260ms included in turn
-const GAME_VERSION='1.4.0';
+const GAME_VERSION='1.4.1';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -2054,14 +2047,14 @@ document.querySelectorAll('#charSelect button').forEach(btn=>btn.onclick=()=>{
 $('ver').textContent='ver'+GAME_VERSION;
 document.querySelector('#charSelect button.selected').click();
 let selMode='solo',selRule='normal',titleScreen='title',padFocusIdx=0;
-let flowMode='offline',onlineSelRule='normal',onlineSelTeam=false;
+let flowMode='offline';
 function showScreen(name){titleScreen=name;if(name==='char'){updateSkillInfo();renderTeamPanel();renderOnlineLobby();updateCharOkLabel()}document.querySelectorAll('#title .screen').forEach(sc=>sc.classList.toggle('active',sc.dataset.screen===name));padFocusIdx=name==='char'?charIndex:0;applyPadFocus();$('title').scrollTop=0}
 function focusables(){const sc=document.querySelector('#title .screen.active');return sc?[...sc.querySelectorAll('button,select')].filter(el=>el.offsetParent!==null&&!el.classList.contains('hidden')):[]}
 function applyPadFocus(){document.querySelectorAll('#title .padFocus').forEach(el=>el.classList.remove('padFocus'));const f=focusables();if(f.length){padFocusIdx=Math.max(0,Math.min(padFocusIdx,f.length-1));f[padFocusIdx].classList.add('padFocus')}}
 function padMove(d){const f=focusables();if(!f.length)return;const cur=f[padFocusIdx];if(cur&&cur.tagName==='SELECT'&&(d===-1||d===1)){cur.selectedIndex=Math.max(0,Math.min(cur.options.length-1,cur.selectedIndex+d));return}padFocusIdx=(padFocusIdx+d+f.length)%f.length;applyPadFocus()}
 function padBack(){
  if(titleScreen==='char'&&flowMode==='online'){netLeave();showScreen('title');return}
- const back={mode:'title',rule:'mode',char:'rule',online:'onlineRule',onlineRule:'title',settings:'title'}[titleScreen];
+ const back={mode:'title',rule:'mode',char:'rule',online:'title',settings:'title'}[titleScreen];
  if(titleScreen==='online'){netLeave();netStatus('')}
  if(back)showScreen(back);
 }
@@ -2073,7 +2066,7 @@ function renderTeamPanel(){
  if(flowMode==='online'){
   if(!onlineOn){panel.classList.add('hidden');panel.innerHTML='';return}
   panel.classList.remove('hidden');
-  if(!netTeamMode){panel.innerHTML='<div class="tpTitle">チーム戦なし（バトルロイヤル）</div>';return}
+  if(!netTeamMode){panel.classList.add('hidden');panel.innerHTML='';return}
   panel.innerHTML='<div class="tpTitle">あなたのチームを選んでね</div><div class="teamRow wide"><span class="who">あなた</span>'
    +'<button id="myTeamA" class="'+(myTeam===0?'teamBtnA sel':'teamBtnOff')+'">あかチーム</button>'
    +'<button id="myTeamB" class="'+(myTeam===1?'teamBtnB sel':'teamBtnOff')+'">あおチーム</button></div>';
@@ -2096,6 +2089,9 @@ function renderTeamPanel(){
  panel.querySelectorAll('[data-team-slot]').forEach(b=>b.onclick=()=>{ensureAudio();const i=Number(b.dataset.teamSlot);cpuTeamAssign[i]=cpuTeamAssign[i]===0?1:0;renderTeamPanel()});
 }
 function setMyTeam(tm){netTeamTouched=true;myTeam=tm;playerTeam=tm;const me=netPlayers.get(netId);if(me)me.team=tm;netSendUpdate();renderTeamPanel();renderOnlineLobby()}
+// オンラインのルールはホストがキャラ選択ロビーで管理し、全員へ同期する
+function setNetRule(rule){if(!netIsHost||netPhase!=='lobby')return;netRule=rule;selRule=rule;updateSkillInfo();netBroadcastRoster();renderTeamPanel();renderOnlineLobby()}
+function setNetTeamMode(on){if(!netIsHost||netPhase!=='lobby')return;netTeamMode=!!on;if(netTeamMode&&!netTeamTouched)myTeam=0;playerTeam=myTeam;const me=netPlayers.get(netId);if(me)me.team=myTeam;netBroadcastRoster();renderTeamPanel();renderOnlineLobby()}
 // オンラインのキャラ選択ロビー: コード・全員のキャラ/チーム/準備完了・ホスト開始
 function renderOnlineLobby(){
  const panel=$('onlineLobby');if(!panel)return;
@@ -2103,8 +2099,16 @@ function renderOnlineLobby(){
  panel.classList.remove('hidden');
  const list=[...netPlayers.values()].filter(p=>!p.gone);
  let html='<div class="tpTitle">オンライン部屋</div>'
-  +'<div>部屋コード</div><div id="lobbyCode">'+(netCodeStr||'----')+'</div>'
-  +'<div>ルール：'+netRuleLabel()+(netTeamMode?'／チーム戦':'')+'　参加者 '+list.length+'/'+NET_MAX+'人</div>';
+  +'<div>部屋コード <span id="lobbyCode">'+(netCodeStr||'----')+'</span></div>'
+  +'<div>参加者 '+list.length+'/'+NET_MAX+'人</div>';
+ if(netIsHost){
+  html+='<div class="hostRuleRow"><span>ルール：</span>'
+   +'<button data-host-rule="normal" class="'+(netRule==='normal'?'sel':'')+'">通常</button>'
+   +'<button data-host-rule="skill" class="'+(netRule==='skill'?'sel':'')+'">スキルバトル</button>'
+   +'<button id="hostTeamBtn" class="'+(netTeamMode?'sel':'')+'">チーム戦：'+(netTeamMode?'ON':'OFF')+'</button></div>';
+ }else{
+  html+='<div>ルール：'+netRuleLabel()+(netTeamMode?'／チーム戦':'')+'（ホストが管理）</div>';
+ }
  if(netLobbyNote)html+='<div style="color:#ff8a80">'+netLobbyNote+'</div>';
  for(const p of list){
   html+='<div class="lobbyRow"><span>'+CHARACTERS[p.char].name+(p.id===netHostId?'（ホスト）':'')+(p.id===netId?'（自分）':'')+'</span>'
@@ -2119,16 +2123,15 @@ function renderOnlineLobby(){
   html+='<div>ホストの開始を待ってる…</div>';
  }
  panel.innerHTML=html;
+ panel.querySelectorAll('[data-host-rule]').forEach(b=>b.onclick=()=>{ensureAudio();setNetRule(b.dataset.hostRule)});
+ const htb=$('hostTeamBtn');if(htb)htb.onclick=()=>{ensureAudio();setNetTeamMode(!netTeamMode)};
  const hb=$('hostStartBtn');if(hb)hb.onclick=()=>{ensureAudio();hostStartMatch()};
 }
 $('startBtn2').onclick=()=>{ensureAudio();flowMode='offline';showScreen('mode')};
-$('onlineBtn').onclick=()=>{ensureAudio();flowMode='online';showScreen('onlineRule')};
+$('onlineBtn').onclick=()=>{ensureAudio();flowMode='online';netLeave();netStatus('');$('roomCodeBox').classList.add('hidden');showScreen('online')};
 document.querySelectorAll('#title .backBtn[data-back]').forEach(b=>b.onclick=()=>showScreen(b.dataset.back));
 document.querySelectorAll('#title button[data-mode]').forEach(btn=>btn.onclick=()=>{ensureAudio();selMode=btn.dataset.mode;showScreen('rule')});
 document.querySelectorAll('#title button[data-rule]').forEach(btn=>btn.onclick=()=>{ensureAudio();selRule=btn.dataset.rule;updateSkillInfo();showScreen('char')});
-document.querySelectorAll('#title button[data-onrule]').forEach(btn=>btn.onclick=()=>{ensureAudio();onlineSelRule=btn.dataset.onrule;selRule=onlineSelRule;document.querySelectorAll('#title button[data-onrule]').forEach(b=>b.classList.toggle('sel',b===btn));updateSkillInfo()});
-$('onlineTeamBtn').onclick=()=>{ensureAudio();onlineSelTeam=!onlineSelTeam;$('onlineTeamBtn').textContent='チーム戦：'+(onlineSelTeam?'ON':'OFF');$('onlineTeamBtn').classList.toggle('sel',onlineSelTeam)};
-$('onlineRuleOkBtn').onclick=()=>{ensureAudio();netRule=onlineSelRule;selRule=netRule;netTeamMode=onlineSelTeam;$('onlineRuleLabel').textContent='ルール：'+netRuleLabel()+(netTeamMode?'／チーム戦':'');showScreen('online')};
 $('charBackBtn').onclick=()=>{ensureAudio();if(flowMode==='online'){netLeave();showScreen('title')}else showScreen('rule')};
 $('charOkBtn').onclick=()=>{ensureAudio();
  if(flowMode==='online'){
@@ -2322,7 +2325,7 @@ function netInitCommon(){
  netSpectating=false;netOver=false;netStarted=false;netPhase='lobby';
 }
 function netHost(){
- netCleanup();netIsHost=true;onlineOn=true;netCodeStr=netMakeCode();netRoomId='r'+Math.random().toString(36).slice(2,12);netLockedRoom=netRoomId;netInitCommon();netHostId=netId;
+ netCleanup();netRule='normal';netTeamMode=false;netIsHost=true;onlineOn=true;netCodeStr=netMakeCode();netRoomId='r'+Math.random().toString(36).slice(2,12);netLockedRoom=netRoomId;netInitCommon();netHostId=netId;
  $('roomCode').value=netCodeStr;
  selRule=netRule;updateSkillInfo();
  netConnect(0);
@@ -2331,7 +2334,7 @@ function netHost(){
 function netJoin(){
  const code=$('joinCode').value.trim();
  if(!/^\d{4}$/.test(code)){netStatus('4桁の数字コードを入力してね');return}
- netCleanup();netIsHost=false;onlineOn=true;netCodeStr=code;netRoomId='';netLockedRoom='';netInitCommon();netHostId='';
+ netCleanup();netRule='normal';netTeamMode=false;selRule='normal';updateSkillInfo();netIsHost=false;onlineOn=true;netCodeStr=code;netRoomId='';netLockedRoom='';netInitCommon();netHostId='';
  netConnect(0);
 }
 function netCheckTimeouts(){
@@ -2550,7 +2553,7 @@ function netOnDisconnect(){
 $('hostBtn').onclick=()=>{ensureAudio();netHost()};
 $('joinBtn').onclick=()=>{ensureAudio();netJoin()};
 $('startBtn').onclick=()=>hostStartMatch();
-$('onlineBackBtn').onclick=()=>{netLeave();netStatus('');showScreen('onlineRule')};
+$('onlineBackBtn').onclick=()=>{netLeave();netStatus('');showScreen('title')};
 $('copyCodeBtn').onclick=async()=>{
  const code=$('roomCode').value;if(!code)return;
  try{await navigator.clipboard.writeText(code);netStatus('コードをコピーした！')}
@@ -2562,7 +2565,7 @@ window.__net={get onlineOn(){return onlineOn},get started(){return netStarted},g
  players:()=>netRoster().length,alive:()=>netAliveList().length,
  setTeam:tm=>setMyTeam(tm),setReady:v=>{myReady=!!v;const me=netPlayers.get(netId);if(me)me.ready=myReady;netSendUpdate();updateCharOkLabel();renderOnlineLobby()},
  toChar:()=>hostToChar(),rematch:()=>hostRematch(),
- state:()=>({state:state,phase:netPhase,teamMode:netTeamMode,myTeam,myReady,isHost:netIsHost,pendingPlayer:pendingPlayer,score:score,cpuScore:cpuScore,netOver:netOver,cpuCharIndex:cpuCharIndex,msg:$('msg').textContent,
+ state:()=>({state:state,phase:netPhase,rule:netRule,teamMode:netTeamMode,myTeam,myReady,isHost:netIsHost,pendingPlayer:pendingPlayer,score:score,cpuScore:cpuScore,netOver:netOver,cpuCharIndex:cpuCharIndex,msg:$('msg').textContent,
  players:netRoster(),alive:netAliveList().length,spectating:netSpectating,screen:titleScreen,
  status:$('onlineStatus').textContent,wsState:netWs?netWs.readyState:-1})}
 

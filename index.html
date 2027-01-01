@@ -158,6 +158,10 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 .fxCut.show .pt{animation:fxPt 1.3s ease-out forwards}
 @media(max-width:560px){.fxCut .charWrap{height:78vh;width:min(62.4vh,88vw)}.fxCut.tier1 .charWrap{height:44vh;width:min(35.2vh,88vw)}}
 
+/* skill baka fx: funifuni rain */
+.funiDrop{position:fixed;top:-46px;z-index:43;width:36px;height:36px;border-radius:50%;pointer-events:none;box-shadow:inset -5px -7px 0 #0003,2px 3px 0 #0006;animation:funiFall 1.25s cubic-bezier(.3,.6,.6,1) forwards}
+.funiDrop::after{content:'•‿•';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:1000;color:#24113d}
+@keyframes funiFall{0%{transform:translateY(0) rotate(-14deg) scale(.7);opacity:0}12%{opacity:1}70%{transform:translateY(78vh) rotate(10deg) scale(1.05,0.92)}86%{transform:translateY(72vh) rotate(-6deg) scale(.94,1.08)}100%{transform:translateY(84vh) rotate(4deg) scale(1.06,.9);opacity:0}}
 /* margin time banner */
 #marginFx{position:fixed;inset:0;z-index:45;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0}
 #marginFx .mt{font-size:clamp(38px,10vw,96px);font-weight:1000;color:#fff;-webkit-text-stroke:3px #0277bd;text-shadow:5px 5px 0 #0277bd,10px 10px 0 #000a;transform:rotate(-4deg)}
@@ -743,7 +747,7 @@ function renderCutin(side,ch,chain,useSkill,label,tech){try{
   else sp.style.display='none';
  });
  el._chain.textContent=label||(chain+'連鎖！');
- el._skill.textContent=tech||(useSkill?ch.skill:'');el._skill.style.display=el._skill.textContent?'':'none';el._skill.style.fontSize=el._skill.textContent.length>=10?'clamp(24px,5vw,54px)':el._skill.textContent.length>=8?'clamp(28px,6vw,66px)':'';
+ el._skill.textContent=tech||(useSkill?ch.skill:'');el._skill.style.display=el._skill.textContent?'':'none';el._skill.style.fontSize=el._skill.textContent.length>=10?'clamp(19px,3.6vw,40px)':el._skill.textContent.length>=8?'clamp(22px,4.4vw,48px)':'';
  clearTimeout(el._hideTimer);
  el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
  if(chain>=5){document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}
@@ -805,22 +809,22 @@ function charaSay(chain,isFinal=false,totalChain=chain){
 // after a placement resolves / at CPU turn start); manual skills wait
 // for the player's button. Cost varies by skill strength.
 const SKILL_DEFS=[
- {desc:'予告おじゃまを18個まで星くずに変えて消し、盤面のおじゃま8個が「ぼくたち、ふにふにだったんだ！」と最多色に目覚める',type:'auto',cost:110},
- {desc:'計算しすぎてNEXTとNEXT2が全部同じ色のペアになる。「誤差の範囲よ」',type:'auto',cost:70},
+ {desc:'予告おじゃまを24個まで星くずに変えて消し、盤面のおじゃま10個が「ぼくたち、ふにふにだったんだ！」と最多色に目覚める',type:'auto',cost:110},
+ {desc:'計算しすぎてNEXTもNEXT2も全部、盤面で一番多い色になる。「誤差の範囲よ」',type:'auto',cost:70},
  {desc:'元気すぎて時間が置いていかれる。15秒間ゆっくり落下＋ゲージ2倍、盤面のみんながぴょんぴょん跳ねる',type:'auto',cost:80},
- {desc:'敵チーム全員を3.5秒間、雪だるまにして凍らせる（にんじんの鼻は気持ちだけ）',type:'manual',cost:120},
- {desc:'敵全員におじゃま6個を投げ、敵盤面の色をこっそり4個入れ替える。自分の盤面のおじゃまも4個消す',type:'manual',cost:100},
- {desc:'実験台が小爆発！自分の盤面の少ない色6個が最多色に染まり、15秒間おじゃま火力1.5倍になる',type:'auto',cost:90},
- {desc:'大ジャンプの衝撃で自分の盤面が左右反転し、下1段がまるごと消える。着地は決まった（たぶん）',type:'auto',cost:100},
- {desc:'猫が敵の操作盤の上で寝た。8秒間、敵の左右操作が逆になる',type:'manual',cost:80},
- {desc:'コピペ機能が暴走！各列の一番上のふにふにが複製されて増殖する（最大6個）',type:'auto',cost:80},
- {desc:'大波が敵盤面を左右反転させる。自分の予告おじゃまも最大12個まで波に乗せて跳ね返す',type:'manual',cost:90},
- {desc:'「ざぁこ♡」で敵の集中力を破壊。敵のゲージを30奪い、敵のNEXTをぐちゃぐちゃの色に書き換える。自分のゲージ+20',type:'manual',cost:80},
- {desc:'パラソルが敵の視界を占領。8秒間、敵の組ぷよが巨大に見えて盤面も暗くなる（気のせい）',type:'manual',cost:80},
- {desc:'扇であおいで自分の盤面が1列ずつ右にずれ、ふにふに8個が最多色に染まる。からかい成功！',type:'auto',cost:100},
- {desc:'ご奉仕フィーバー！予告おじゃまを24個まで消し、おじゃま4個を最多色に治療して、NEXTが同色ペアのご褒美になる',type:'auto',cost:100},
- {desc:'お嬢様の財力でおじゃまを即日配送。敵盤面におじゃま1段が即落下し、予告も6個届く。敵ゲージ20没収、自分のゲージ+10',type:'manual',cost:120},
- {desc:'ドキドキ注射で敵の落下中の組ぷよの色が変わり、6秒間落下も速くなる。副作用です',type:'manual',cost:90},
+ {desc:'敵チーム全員を4秒間、雪だるまにして凍らせる（にんじんの鼻は気持ちだけ）',type:'manual',cost:120},
+ {desc:'敵全員におじゃま6個を投げ、敵盤面の色をこっそり6個入れ替える。自分の盤面のおじゃまも6個消す',type:'manual',cost:100},
+ {desc:'実験台が小爆発！自分の盤面の少ない色8個が最多色に染まり、15秒間おじゃま火力1.5倍になる',type:'auto',cost:90},
+ {desc:'大ジャンプの衝撃で自分の盤面が左右反転し、下1段がまるごと消え、予告おじゃまも12個吹き飛ぶ。着地は決まった（たぶん）',type:'auto',cost:100},
+ {desc:'猫が敵の操作盤の上で寝た。10秒間、敵の左右操作が逆になる',type:'manual',cost:80},
+ {desc:'コピペ機能が暴走！各列の一番上のふにふにが複製されて増殖する（最大10個）',type:'auto',cost:80},
+ {desc:'大波が敵盤面を左右反転させる。自分の予告おじゃまも最大18個まで波に乗せて跳ね返す',type:'manual',cost:90},
+ {desc:'「ざぁこ♡」で敵の集中力を破壊。敵のゲージを40奪い、敵のNEXTをぐちゃぐちゃの色に書き換える。自分のゲージ+25',type:'manual',cost:80},
+ {desc:'パラソルが敵の視界を占領。10秒間、敵の組ぷよが巨大に見えて盤面も暗くなる（気のせい）',type:'manual',cost:80},
+ {desc:'扇であおいで自分の盤面が1列ずつ右にずれ、ふにふに10個が最多色に染まる。からかい成功！',type:'auto',cost:100},
+ {desc:'ご奉仕フィーバー！予告おじゃまを30個まで消し、おじゃま6個を最多色に治療して、NEXTが同色ペアのご褒美になる',type:'auto',cost:100},
+ {desc:'お嬢様の財力でおじゃまを即日配送。敵盤面におじゃま1段が即落下し、予告も6個届く。敵ゲージ30没収、自分のゲージ+15',type:'manual',cost:120},
+ {desc:'ドキドキ注射で敵の落下中の組ぷよの色が変わり、8秒間落下も速くなる。副作用です',type:'manual',cost:90},
 ];
 let ruleMode='normal',netRule='normal';
 // ---- チーム戦: あか(0)/あお(1)。teamMode時は敵チームにだけおじゃま・スキルが飛ぶ ----
@@ -944,17 +948,29 @@ function drainGaugeOf(desc,n){
  else if(desc==='main'){cpuGauge=Math.max(0,cpuGauge-n)}
  else if(extraCpus[desc]){extraCpus[desc].gauge=Math.max(0,(extraCpus[desc].gauge||0)-n)}
 }
+const FUNI_COLORS=['#ff5a7a','#ffd54f','#5ac8fa','#7ee787','#c792ff','#ff9f43'];
+function skillRain(){
+ if(document.querySelectorAll('.funiDrop').length>48)return;
+ for(let i=0;i<24;i++){
+  const d=document.createElement('div');d.className='funiDrop';
+  d.style.left=(Math.random()*96)+'vw';
+  d.style.background=FUNI_COLORS[i%FUNI_COLORS.length];
+  d.style.animationDelay=(Math.random()*.35)+'s';
+  const sz=26+Math.random()*26;d.style.width=sz+'px';d.style.height=sz+'px';
+  document.body.appendChild(d);setTimeout(()=>d.remove(),1800);
+ }
+}
 function skillSay(side,charIdx){
  const ch=CHARACTERS[charIdx];if(!ch)return;
  if(side==='player'){
   $('speech').textContent=ch.skill;
-  try{showCutin('player',ch,3,true,null,'スキル！')}catch(e){}
+  try{showCutin('player',ch,7,true,null,'スキル！')}catch(e){} try{skillRain()}catch(e){}
   const img=$('chara');img.classList.add('excited');setTimeout(()=>img.classList.remove('excited'),450);
   try{if(playerVoiceAudio)playerVoiceAudio.pause();playerVoiceAudio=new Audio(VOICE_CLIPS[charIdx][10]);playerVoiceAudio.volume=voiceVol();playerVoiceAudio.playbackRate=1.12;(playerVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}
  }else{
   if(!$('cpuBox').classList.contains('hidden'))$('cpuSpeech').textContent=ch.skill;
   const voice=()=>{try{if(cpuVoiceAudio)cpuVoiceAudio.pause();cpuVoiceAudio=new Audio(VOICE_CLIPS[charIdx][10]);cpuVoiceAudio.volume=voiceVol()*.95;cpuVoiceAudio.playbackRate=1.12;(cpuVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}};
-  try{showCutin('cpu',ch,3,true,voice,'スキル！')}catch(e){voice()}
+  try{showCutin('cpu',ch,7,true,voice,'スキル！')}catch(e){voice()} try{skillRain()}catch(e){}
  }
 }
 // Resolve chains caused by a skill board change (CPU/extra: instant).
@@ -1033,13 +1049,14 @@ function activateSkill(side,idx){
  let boardChanged=false;
  switch(charIdx){
   case 0:{ // ルル: おじゃまがふにふにに目覚める
-   cutPending(18);
-   dyeOjamaTo(ownBoard,8,topColors(ownBoard)[0]);boardChanged=true;break}
+   cutPending(24);
+   dyeOjamaTo(ownBoard,10,topColors(ownBoard)[0]);boardChanged=true;break}
   case 1:{ // アオイ: NEXTが全部同じ色
    const tops=topColors(ownBoard);
-   ownQueue[0]=[tops[0],tops[0]];ownQueue[1]=[tops[1]??tops[0],tops[1]??tops[0]];
+   ownQueue[0]=[tops[0],tops[0]];ownQueue[1]=[tops[0],tops[0]];
    if(side==='player')updateSide();break}
   case 2:{ // ヒカリ: ゆっくり+ゲージ2倍+みんな跳ねる
+   cutPending(6);
    const until=performance.now()+15000;
    if(side==='player'){fxUntil.slow=until;fxUntil.boost=until;
     for(let y=0;y<TOTAL;y++)for(let x=0;x<COLS;x++)if(board[y][x]>=0)landed.set(x+','+y,performance.now())}
@@ -1047,72 +1064,74 @@ function activateSkill(side,idx){
     for(let y=0;y<TOTAL;y++)for(let x=0;x<COLS;x++)if(cpuBoard[y][x]>=0)cpuLanded.set(x+','+y,performance.now())}
    else{extraCpus[idx].boostUntil=until;extraCpus[idx].fx=extraCpus[idx].fx||{};extraCpus[idx].fx.slow=until}
    break}
-  case 3:hitOpponents(d=>debuffTarget(d,'freeze',3500,charIdx));break; // ユキ: 雪だるま
+  case 3:hitOpponents(d=>debuffTarget(d,'freeze',4000,charIdx));break; // ユキ: 雪だるま
   case 4:{ // カエデ: おじゃま+敵盤面の色をこっそり入れ替え
    hitOpponents(d=>addPendingTo(d,skillOjamaAmount(6)));
-   hitOppBoards((d,b)=>shuffleBoardColors(b,4));
-   removeOjamaOn(ownBoard,4);boardChanged=true;break}
+   hitOppBoards((d,b)=>shuffleBoardColors(b,6));
+   removeOjamaOn(ownBoard,6);boardChanged=true;break}
   case 5:{ // リン: 実験爆発で色が偏る+火力アップ
    const top=topColors(ownBoard)[0];
    const cells=[];for(let y=0;y<TOTAL;y++)for(let x=0;x<COLS;x++){const c=ownBoard[y][x];if(c>=0&&c<5&&c!==top)cells.push([x,y])}
    for(let i=cells.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]]}
-   cells.slice(0,6).forEach(([x,y])=>ownBoard[y][x]=top);
+   cells.slice(0,8).forEach(([x,y])=>ownBoard[y][x]=top);
    const until=performance.now()+15000;
    if(side==='player')fxUntil.fire=until;
    else if(side==='cpu')cpuFx.fire=until;
    else extraCpus[idx].fireUntil=until;
    boardChanged=true;break}
   case 6:{ // モチ: 大ジャンプで盤面左右反転+下1段消し
-   mirrorBoard(ownBoard);
+   mirrorBoard(ownBoard);cutPending(12);
    for(let x=0;x<COLS;x++)ownBoard[TOTAL-1][x]=-1;
    gravityOn(ownBoard);boardChanged=true;break}
-  case 7:hitOpponents(d=>debuffTarget(d,'reverse',8000,charIdx));break; // ミケ: 猫が操作盤で寝た
+  case 7:hitOpponents(d=>debuffTarget(d,'reverse',10000,charIdx));break; // ミケ: 猫が操作盤で寝た
   case 8:{ // ピコ: コピペ暴走で増殖
    let n=0;
-   for(let x=0;x<COLS&&n<6;x++){
-    const h=columnHeight(ownBoard,x);if(h>8)continue;
+   for(let layer=0;layer<2;layer++)for(let x=0;x<COLS&&n<10;x++){
+    const h=columnHeight(ownBoard,x);if(h>7)continue;
     let c=h>0?ownBoard[TOTAL-h][x]:randColor();if(c<0||c===9)c=randColor();
     ownBoard[TOTAL-1-h][x]=c;n++;
    }
    gravityOn(ownBoard);boardChanged=true;break}
   case 9:{ // マリン: 大波で敵盤面左右反転+予告跳ね返し
    let amt=0;
-   if(side==='player'){amt=Math.min(pendingPlayer,12);pendingPlayer-=amt}
-   else if(side==='cpu'){amt=Math.min(pendingCpu,12);pendingCpu-=amt}
-   else{amt=Math.min(extraCpus[idx].pending,12);extraCpus[idx].pending-=amt}
+   if(side==='player'){amt=Math.min(pendingPlayer,18);pendingPlayer-=amt}
+   else if(side==='cpu'){amt=Math.min(pendingCpu,18);pendingCpu-=amt}
+   else{amt=Math.min(extraCpus[idx].pending,18);extraCpus[idx].pending-=amt}
    const send=amt>0?skillOjamaAmount(amt):0;netAmt=send;
    hitOpponents(d=>addPendingTo(d,send));
    hitOppBoards((d,b)=>mirrorBoard(b));break}
   case 10:{ // ノア: ゲージ奪取+敵NEXTぐちゃぐちゃ
-   hitOpponents(d=>{drainGaugeOf(d,30);rerollQueue(queueOfDesc(d));if(d==='player')updateSide()});
-   addSelfGauge(20);break}
-  case 11:hitOpponents(d=>{debuffTarget(d,'dark',8000,charIdx);debuffTarget(d,'giant',8000,charIdx)});break; // ヴィオラ
+   hitOpponents(d=>{drainGaugeOf(d,40);rerollQueue(queueOfDesc(d));if(d==='player')updateSide()});
+   addSelfGauge(25);break}
+  case 11:hitOpponents(d=>{debuffTarget(d,'dark',10000,charIdx);debuffTarget(d,'giant',10000,charIdx)});break; // ヴィオラ
   case 12:{ // カグヤ: 扇であおいで1列ずれる+染める
    for(let y=0;y<TOTAL;y++){const row=ownBoard[y].slice();for(let x=0;x<COLS;x++)ownBoard[y][x]=row[(x+COLS-1)%COLS]}
    const top=topColors(ownBoard)[0];
    const cells=[];for(let y=0;y<TOTAL;y++)for(let x=0;x<COLS;x++){const c=ownBoard[y][x];if(c>=0&&c<5&&c!==top)cells.push([x,y])}
    for(let i=cells.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]]}
-   cells.slice(0,8).forEach(([x,y])=>ownBoard[y][x]=top);
+   cells.slice(0,10).forEach(([x,y])=>ownBoard[y][x]=top);
    boardChanged=true;break}
   case 13:{ // ミミ: ご奉仕フィーバー
-   cutPending(24);
+   cutPending(30);
    const top=topColors(ownBoard)[0];
-   dyeOjamaTo(ownBoard,4,top);
+   dyeOjamaTo(ownBoard,6,top);
    ownQueue[0]=[top,top];if(side==='player')updateSide();
    boardChanged=true;break}
   case 14:{ // セリーヌ: おじゃま即日配送+買収
    netAmt=skillOjamaAmount(6);
    hitOppBoards((d,b)=>dropOjama(b,6));
-   hitOpponents(d=>{addPendingTo(d,skillOjamaAmount(6));drainGaugeOf(d,20)});
-   addSelfGauge(10);break}
+   hitOpponents(d=>{addPendingTo(d,skillOjamaAmount(6));drainGaugeOf(d,30)});
+   addSelfGauge(15);break}
   case 15:{ // メル: 注射で敵の組ぷよの色が変わる+速落下
-   hitOpponents(d=>{debuffTarget(d,'fast',6000,charIdx);
+   hitOpponents(d=>{debuffTarget(d,'fast',8000,charIdx);
     const a=randColor();let c;do{c=randColor()}while(c===a);
     if(d==='player'&&piece){piece.a=a;piece.b=c;draw()}
     else if(d==='main'&&cpuPiece){cpuPiece.a=a;cpuPiece.b=c;drawCpu()}
     else if(typeof d==='number'&&extraCpus[d])extraCpus[d].queue[0]=[a,c]});
    break}
  }
+ if(Math.random()<0.25){addSelfGauge(20);try{skillRain()}catch(e){}
+  if(side==='player')$('speech').textContent=CHARACTERS[charIdx].skill+' 大成功！ゲージ+20';}
  if(opps.includes('player'))noteInstantDebuff(charIdx);
  updateOjamaBar(true);
  if(onlineOn&&side==='player'){
@@ -1146,14 +1165,14 @@ function applyNetSkill(m){
  const me=netPlayers.get(netId);
  if(me&&!me.alive)return;
  switch(m.char){
-  case 3:fxUntil.freeze=performance.now()+3500;break;
-  case 4:pendingPlayer=Math.min(180,pendingPlayer+skillOjamaAmount(6));shuffleBoardColors(board,4);settlePlayerBoardChanged();sfx('ojamaWarn');break;
-  case 7:fxUntil.reverse=performance.now()+8000;$('speech').textContent='左右が逆だ！？';break;
+  case 3:fxUntil.freeze=performance.now()+4000;break;
+  case 4:pendingPlayer=Math.min(180,pendingPlayer+skillOjamaAmount(6));shuffleBoardColors(board,6);settlePlayerBoardChanged();sfx('ojamaWarn');break;
+  case 7:fxUntil.reverse=performance.now()+10000;$('speech').textContent='左右が逆だ！？';break;
   case 9:pendingPlayer=Math.min(180,pendingPlayer+(m.amt||0));mirrorBoard(board);settlePlayerBoardChanged();if(m.amt)sfx('ojamaWarn');break;
-  case 10:skillGauge=Math.max(0,skillGauge-30);rerollQueue(queue);updateSkillUI();updateSide();break;
-  case 11:fxUntil.dark=performance.now()+8000;fxUntil.giant=performance.now()+8000;break;
-  case 14:dropOjama(board,6);pendingPlayer=Math.min(180,pendingPlayer+(m.amt||skillOjamaAmount(6)));skillGauge=Math.max(0,skillGauge-20);updateSkillUI();settlePlayerBoardChanged();sfx('ojamaWarn');break;
-   case 15:{fxUntil.fast=performance.now()+6000;if(piece){const a=randColor();let c;do{c=randColor()}while(c===a);piece.a=a;piece.b=c;draw()}break}
+  case 10:skillGauge=Math.max(0,skillGauge-40);rerollQueue(queue);updateSkillUI();updateSide();break;
+  case 11:fxUntil.dark=performance.now()+10000;fxUntil.giant=performance.now()+10000;break;
+  case 14:dropOjama(board,6);pendingPlayer=Math.min(180,pendingPlayer+(m.amt||skillOjamaAmount(6)));skillGauge=Math.max(0,skillGauge-30);updateSkillUI();settlePlayerBoardChanged();sfx('ojamaWarn');break;
+   case 15:{fxUntil.fast=performance.now()+8000;if(piece){const a=randColor();let c;do{c=randColor()}while(c===a);piece.a=a;piece.b=c;draw()}break}
  }
  for(const kind of['freeze','reverse','dark','giant','fast'])if(fxActive(fxUntil[kind]))noteDebuff(kind,m.char,fxUntil[kind]);
   noteInstantDebuff(m.char);
@@ -1166,16 +1185,16 @@ function cpuSkillCheck(){
  if(skillTypeOf('cpu')==='auto'){activateSkill('cpu');return}
  const danger=boardDanger(cpuBoard).danger;
  const threat=playerThreatChain();
- let p=danger||pendingCpu>=6||threat>=3?0.9:0.3;
- if(cpuLevel===1)p*=0.35;else if(cpuLevel===2)p*=0.7;
+ let p=danger||pendingCpu>=6||threat>=3?0.95:0.55;
+ if(cpuLevel===1)p*=0.5;else if(cpuLevel===2)p*=0.8;
  if(Math.random()<p)activateSkill('cpu');
 }
 function extraSkillCheck(c,idx){
  if(!skillOn()||(c.gauge||0)<skillCostOf('extra',idx)||(c.fx&&fxActive(c.fx.freeze||0)))return;
  if(skillTypeOf('extra',idx)==='auto'){activateSkill('extra',idx);return}
  const danger=boardDanger(c.board).danger;
- let p=danger||c.pending>=6?0.9:0.3;
- if(cpuLevel===1)p*=0.35;else if(cpuLevel===2)p*=0.7;
+ let p=danger||c.pending>=6?0.95:0.55;
+ if(cpuLevel===1)p*=0.5;else if(cpuLevel===2)p*=0.8;
  if(Math.random()<p)activateSkill('extra',idx);
 }
 function cpuDebuffed(fx){
@@ -1580,7 +1599,7 @@ function hardDrop(){
 async function lockPiece(){
  if(state!=='play')return;
  state='resolve';guide=null;const epoch=matchEpoch;
- gainGauge('player',0.8); // placing a pair fills the gauge a little
+ gainGauge('player',2.4); // placing a pair fills the gauge (バカゲーテンポ)
  for(const{x,y,c}of cellsOf())if(y>=0){board[y][x]=c;landed.set(x+','+y,performance.now())} sfx('land');
  piece=null;draw();
  await settleAndClear(epoch);if(epoch!==matchEpoch)return;
@@ -1631,7 +1650,7 @@ async function settleAndClear(epoch=matchEpoch){
   const colorBonus=[0,0,3,6,12,24][groups.length]??24;
   const gained=cells.length*10*Math.max(1,chainBonus+groupBonus+colorBonus);
   score+=gained;let cancelAmt=0;if(cpuOn){let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('player'));cancelAmt=Math.min(pendingPlayer,oj);pendingPlayer-=cancelAmt;oj-=cancelAmt;if(cancelAmt>0)showCancel();if(onlineOn){if(oj>0)netSend({t:'ojama',n:oj,extra:[]})}else if(cpuTotalPlayers>2)distributeOjama('player',oj);else pendingCpu=Math.min(180,pendingCpu+oj);updateOjamaBar()}
-  if(!skillResolving)gainGauge('player',1.5+cells.length*0.45+(chain-1)*2.2+cancelAmt*0.45);
+  if(!skillResolving)gainGauge('player',3+cells.length*0.9+(chain-1)*4.5+cancelAmt*0.9);
   for(const[x,y]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
    const nx=x+dx,ny=y+dy;
    if(nx>=0&&nx<COLS&&ny>=0&&ny<TOTAL&&board[ny][nx]===9)board[ny][nx]=-1;
@@ -1656,7 +1675,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.6.0';
+const GAME_VERSION='1.7.0';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1812,7 +1831,7 @@ async function cpuTurn(){
  if(best){
   await animateCpuPiece(best,epoch);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   for(const cell of best.cells){cpuBoard[cell.y][cell.x]=cell.c;cpuLanded.set(cell.x+','+cell.y,performance.now())}
-  cpuPiece=null;gainGauge('cpu',0.8);drawCpu();await sleep(CPU_CHAIN_SLEEP[0]);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
+  cpuPiece=null;gainGauge('cpu',2.4);drawCpu();await sleep(CPU_CHAIN_SLEEP[0]);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   // Resolve CPU chains, send ojama to player.
   let chain=0,gained=0,cpuCellsCleared=0;const cpuTotalChain=resolveSim(cloneBoard(cpuBoard)).chain;
   while(true){
@@ -1835,7 +1854,7 @@ async function cpuTurn(){
    gravityOn(cpuBoard);drawCpu();await sleep(CPU_CHAIN_SLEEP[2]);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   }
   cpuScore+=gained;
-  if(gained>0){let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('cpu'));const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();gainGauge('cpu',1.5+cpuCellsCleared*0.45+(chain-1)*2.2+cancel*0.45);if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
+  if(gained>0){let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('cpu'));const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();gainGauge('cpu',3+cpuCellsCleared*0.9+(chain-1)*4.5+cancel*0.9);if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
   if(pendingCpu>0){pendingCpu=await animateCpuOjama(pendingCpu,epoch);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}drawCpu()}
   if(cpuBoard[HIDDEN][2]!==-1||cpuBoard[HIDDEN-1][2]!==-1){cpuLose();cpuBusy=false;return}
   cpuSpawn();drawCpu();
@@ -1937,14 +1956,14 @@ function extraCpuTick(){
    if(sims.length)best=sims[Math.floor(Math.random()*sims.length)];
   }
   if(best){
-   c.board=best.board;gainGauge('extra',0.8,idx);
+   c.board=best.board;gainGauge('extra',2.4,idx);
    if(best.chain>0)c.nextAt=performance.now()+CPU_FALL_MS+CPU_CHAIN_SLEEP[0]+best.chain*(CPU_CHAIN_SLEEP[1]+CPU_CHAIN_SLEEP[2]); // same busy time as main CPU's animated turn
    if(best.chain>0){
     if(best.chain>=2)oppSay(c.char,best.chain,true,best.chain);
     const gained=best.score||0;c.score+=gained;
     let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('extra',idx));
     const cancel=Math.min(c.pending,oj);c.pending-=cancel;oj-=cancel;
-    gainGauge('extra',1.5+(best.cleared||0)*0.45+(best.chain-1)*2.2+cancel*0.45,idx);
+    gainGauge('extra',3+(best.cleared||0)*0.9+(best.chain-1)*4.5+cancel*0.9,idx);
     distributeOjama(idx,oj);
    }
   }

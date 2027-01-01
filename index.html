@@ -43,7 +43,7 @@ button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
 #title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;padding:16px 6px;gap:12px;background:radial-gradient(circle at 50% 30%,#5b2a86,#24104d 55%,#10051f)}
 #title h1{display:block;font-size:52px;text-shadow:5px 5px 0 #ff3d81,9px 9px 0 #000}
 #title p{font-weight:900;margin:0}
-#charSelect{display:grid;grid-template-columns:repeat(9,96px);gap:6px;justify-content:center}
+#charSelect{display:grid;grid-template-columns:repeat(8,96px);gap:6px;justify-content:center}
 #charSelect button{width:96px!important;font-size:19px!important;padding:11px 4px!important;background:#3a2c52!important;color:#fff!important}
 #charSelect button.selected{background:linear-gradient(180deg,#ffe36e,#f6a94e)!important;color:#24113d!important;outline:3px solid #fff}
 #title button{width:min(300px,80vw);font-size:22px;padding:15px;background:linear-gradient(180deg,#ffe36e,#f6a94e);color:#24113d}
@@ -61,7 +61,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 #charSelect img{display:block;width:100%;height:84px;object-fit:cover;object-position:top;margin-bottom:4px}
 #cpuBox{display:flex;flex-direction:row;align-items:stretch;gap:4px;padding:4px}#cpuBox.hidden{display:none!important}#cpuChara{width:54px!important;height:auto!important;object-fit:cover;object-position:top}#cpuMid{display:flex;flex-direction:column}#cpuCv{height:96px;width:auto}#cpuLabel{font-size:12px;padding:1px}#cpuInfo{font-size:10px;padding:1px}
 @media(min-width:900px){#cpuBox{left:calc(50% - 431px);top:110px;bottom:auto}#cpuChara{width:80px!important}#cpuCv{height:260px;width:130px}#cpuLabel{font-size:16px}#cpuInfo{font-size:13px}}@media(min-width:1150px){#cpuBox{left:calc(50% - 515px)}#cpuChara{width:110px!important}#cpuCv{height:360px;width:180px}#cpuLabel{font-size:18px}#cpuInfo{font-size:15px}}
-@media(max-width:640px){#title{justify-content:flex-start;overflow-y:auto;padding:14px 6px;gap:8px}#title h1{font-size:36px}#charSelect{grid-template-columns:repeat(5,68px);gap:4px}#charSelect button{width:68px!important;font-size:13px!important;padding:4px 2px!important}#charSelect img{height:52px}#charSelect small{display:none}#title button{font-size:17px;padding:10px}}
+@media(max-width:640px){#title{justify-content:flex-start;overflow-y:auto;padding:14px 6px;gap:8px}#title h1{font-size:36px}#charSelect{grid-template-columns:repeat(6,58px);gap:4px}#charSelect button{width:58px!important;font-size:12px!important;padding:4px 1px!important}#charSelect img{height:52px}#charSelect small{display:none}#title button{font-size:17px;padding:10px}}
 #cpuSpeech{background:#fff;color:#24113d;font-weight:900;font-size:12px;padding:3px 2px;min-height:22px;max-width:180px}
 
 #cpuMid{width:52px;min-width:0;flex:none}#cpuChara{flex:none}
@@ -511,7 +511,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
   <button id="startBtn2" class="bigBtn">スタート</button>
    <button id="onlineBtn" class="bigBtn">オンライン対戦</button>
   <button id="settingsBtn" class="backBtn">音量設定</button>
-  <div style="font-size:8px;opacity:.38;text-align:center;max-width:96vw;line-height:1.2;letter-spacing:-.2px;margin:0;padding:0">ボイス: VOICEVOX:東北きりたん / 夜語トバリ / 春日部つむぎ / 九州そら / 中部つるぎ / 四国めたん / 雨晴はう / 中国うさぎ / 猫使ビィ / Voidoll / あんこもん / 冥鳴ひまり / 後鬼 / 櫻歌ミコ / 波音リツ / 春歌ナナ / ずんだもん / 黒沢冴白 / 東北ずん子</div>
+  <div style="font-size:8px;opacity:.38;text-align:center;max-width:96vw;line-height:1.2;letter-spacing:-.2px;margin:0;padding:0">ボイス: VOICEVOX:東北きりたん / 夜語トバリ / 春日部つむぎ / 九州そら / 中部つるぎ / 四国めたん / 雨晴はう / 中国うさぎ / 猫使ビィ / Voidoll / あんこもん / 冥鳴ひまり / 後鬼 / 櫻歌ミコ / 波音リツ / 春歌ナナ / ずんだもん / 黒沢冴白 / 東北ずん子 / 白上虎太郎 / 玄野武宏 / †聖騎士 紅桜† / 離途 / 青山龍星</div>
  </section>
  <section class="screen" data-screen="settings">
   <h2>音量設定</h2>
@@ -598,6 +598,11 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 <script src="assets/elna.js"></script>
 <script src="assets/regina.js"></script>
 <script src="assets/miranda.js"></script>
+<script src="assets/ouji.js"></script>
+<script src="assets/shitsuji.js"></script>
+<script src="assets/kishi.js"></script>
+<script src="assets/mahou.js"></script>
+<script src="assets/kaizoku.js"></script>
 <script src="assets/misc.js"></script>
 <script>
 'use strict';
@@ -671,7 +676,7 @@ function startBgm(){
 addEventListener('pointerdown',ensureAudio,{once:false});
 addEventListener('keydown',ensureAudio);
 
-const CHARACTERS=[{"name": "ルル", "slug": "lulu", "desc": "明るい星魔法", "lines": ["いくよ！", "まだまだ！", "いい感じ！", "止まらないよ！", "すごい、すごい！", "大連鎖だよ！", "もう止められない！", "伝説の連鎖！", "宇宙まで届け！", "神話の始まりだよ！"], "skill": "スターライト・ドパミンシャワー！"}, {"name": "アオイ", "slug": "aoi", "desc": "冷静な計算派", "lines": ["計算通り。", "まだ序章よ。", "読み通りね。", "連鎖は加速する。", "美しい盤面だわ。", "止める理由がない。", "理論値を超える。", "完全な支配よ。", "星の配置すら味方ね。", "証明完了。"], "skill": "フローズン・ロジックバースト！"}, {"name": "ヒカリ", "slug": "hikari", "desc": "元気なぷに娘", "lines": ["ぷにっ！", "まだまだ跳ねるよ！", "いいぞいいぞ！", "止まんない止まんない！", "大暴れだー！", "ぷにぷに大行進！", "太陽まで跳ぶよ！", "すごすぎて笑える！", "宇宙一のぷに！", "伝説のぷにぷに！"], "skill": "サンシャイン・ぷにぷに大爆発！"}, {"name": "ユキ", "slug": "yuki", "desc": "雪の巫女", "lines": ["凛と。", "まだ冷たいわ。", "凍てつく連鎖。", "雪崩が来る。", "美しい結晶ね。", "止まらない吹雪。", "絶対零度よ。", "冬の女王の名にかけて。", "世界を白く染める。", "永遠の冬を。"], "skill": "ブリザード・クリスタルレクイエム！"}, {"name": "カエデ", "slug": "kaede", "desc": "紅葉のくのいち", "lines": ["いくで！", "まだまだや！", "燃えてきた！", "紅葉乱舞！", "止まらへん！", "大炎上や！", "嵐を呼ぶで！", "伝説の忍びや！", "天まで燃え上がれ！", "世界一のくのいちや！"], "skill": "紅葉・爆炎手裏剣！"}, {"name": "リン", "slug": "rin", "desc": "連鎖の研究者", "lines": ["ふむ。", "計算開始。", "データ通り。", "加速するよ。", "興味深い。", "理論値に接近。", "限界突破。", "完璧な連鎖式。", "宇宙の法則すら味方。", "証明完了だよ。"], "skill": "アルゴリズム・オーバードライブ！"}, {"name": "モチ", "slug": "mochi", "desc": "ロップイヤーうさぎ", "lines": ["ぴょん！", "まだ跳べるよ。", "耳が揺れる〜。", "ぴょんぴょん！", "すごいすごい！", "大ジャンプ！", "月まで跳ぶよ！", "止まれないの！", "宇宙うさぎだよ！", "伝説のぴょん！"], "skill": "もちもち・ムーンライトジャンプ！"}, {"name": "ミケ", "slug": "mike", "desc": "三毛猫", "lines": ["にゃん。", "まだにゃ。", "いい感じにゃ。", "爪がうずくにゃ。", "大暴れにゃ！", "魚が逃げるにゃ！", "止まらないにゃ！", "伝説の猫にゃ！", "月を掴むにゃ！", "神様の猫にゃ！"], "skill": "にゃんこ・フィッシュフィーバー！"}, {"name": "ピコ", "slug": "piko", "desc": "まるいロボット", "lines": ["ピコッ。", "連鎖、開始。", "順調です。", "加速します。", "出力、上昇中。", "限界に接近。", "オーバーヒート寸前。", "伝説の演算。", "宇宙規模の処理。", "完全勝利です。"], "skill": "ピコピコ・ハイパービーム！"}, {"name": "マリン", "slug": "marin", "desc": "海賊船の水兵", "lines": ["出航だよ！", "波に乗ってる！", "まだまだ航海は続くよ！", "嵐の予感…！", "大波が来るよ！", "止められない潮流だよ！", "海の底まで届け！", "伝説の航海だよ！", "世界中の海を制覇する！", "大海原の女王だよ！"], "skill": "グランド・タイダルウェーブ！"}, {"name": "ノア", "slug": "noa", "desc": "生意気パーカー娘", "lines": ["ふふん、見てなさい！", "まだまだ序の口よ！", "あら、ついてこれる？", "止まらないんだから！", "すごいでしょ、すごいでしょ！", "もう降参しちゃえば？", "あたしの本気、見せてあげる！", "伝説になるのはあたしよ！", "世界中があたしに夢中！", "女王様はあたしなんだから！"], "skill": "ハートブレイク・ツインテールラッシュ！"}, {"name": "ヴィオラ", "slug": "viola", "desc": "ゴスロリお嬢", "lines": ["うふふ、始まるわ。", "まだ眠い時間よ。", "あら、驚いた？", "闇は深まるばかり。", "素敵な悲鳴を聞かせて。", "もう逃げられないわ。", "夜の女王の舞踏会よ。", "永遠の夜へご招待。", "世界は闇に染まるの。", "私こそが夜そのもの。"], "skill": "ミッドナイト・パラソルレクイエム！"}, {"name": "カグヤ", "slug": "kaguya", "desc": "和風からかい娘", "lines": ["あらあら、始めるわよ。", "まだまだこれから。", "ついてこられるかしら？", "風が騒ぎ始めたわ。", "見事でしょう？", "もう手遅れよ。", "舞い踊りなさい。", "月夜の宴は終わらない。", "天女の舞を見せてあげる。", "私が月の女王よ。"], "skill": "扇風・からかい乱舞！"}, {"name": "ミミ", "slug": "mimi", "desc": "バニー耳メイド", "lines": ["ご主人様、見ててね！", "まだまだ跳べるよ！", "ついてこれるかな？", "ぴょんぴょん止まらない！", "すごいでしょう？", "もうメロメロだね！", "本気のご奉仕だよ！", "伝説のメイドになるの！", "世界一可愛いのは私！", "女王様メイドは私だよ！"], "skill": "ぴょんぴょん・ご奉仕フィーバー！"}, {"name": "セリーヌ", "slug": "celine", "desc": "ドリルお嬢様", "lines": ["おほほ、始まりますわ！", "まだ序章ですわ。", "ついてこられますこと？", "優雅に参りますわ！", "見事でしょう？", "もう降参なさいな。", "私の本気、ご覧あれ！", "伝説のお嬢様ですわ！", "世界が私にひれ伏すの！", "女王は私ですわ！"], "skill": "ゴールデン・ドリルエレガンス！"}, {"name": "メル", "slug": "mel", "desc": "からかいナース", "lines": ["あら、ドキドキしてる？", "まだ診察中よ。", "脈が速くなってきたね。", "止まらない鼓動ね！", "すごい数値よ！", "もう手遅れかもね。", "本気の治療を始めるわ！", "伝説のナースになるの！", "世界中をドキドキさせる！", "女王様ナースは私よ！"], "skill": "ハートビート・ドキドキ注射！"}, {"name": "エルナ", "slug": "elna", "desc": "森カフェのエルフ店員", "lines": ["いらっしゃいませ！", "まだまだ膨らむのだ！", "森の恵みたっぷり！", "ふにふに大喜び！", "特製フルーツ盛り合わせ！", "森中お祭り騒ぎ！", "エルフの本気なのだ！", "千年カフェの看板メニュー！", "森の香り、銀河中へ！", "世界樹もびっくり！"], "skill": "ふにふに大繁殖！森の恵みスペシャル！"}, {"name": "レジーナ", "slug": "regina", "desc": "軍服の総司令", "lines": ["全軍、前進！", "砲撃、継続！", "戦況は我が軍有利！", "一斉射撃、用意！", "大戦果よ！", "全軍、突撃！", "総司令の本気よ！", "歴史に刻まれるわ！", "銀河艦隊、出撃！", "世界征服も夢じゃない！"], "skill": "全軍一斉射撃！ふにふに砲！"}, {"name": "ミランダ", "slug": "miranda", "desc": "褐色ギャル", "lines": ["いくよー！", "盛ってこ盛ってこー！", "映えてる映えてる！", "止まんないんだけど！", "盛り盛りじゃーん！", "パラパラ踊っちゃう！", "あたしの本気見せちゃう！", "プリクラに残そ！", "ギャルの星、輝いちゃう！", "歴史作っちゃった！"], "skill": "盛りすぎプリクラ・パラパラフィーバー！"}];
+const CHARACTERS=[{"name": "ルル", "slug": "lulu", "desc": "明るい星魔法", "lines": ["いくよ！", "まだまだ！", "いい感じ！", "止まらないよ！", "すごい、すごい！", "大連鎖だよ！", "もう止められない！", "伝説の連鎖！", "宇宙まで届け！", "神話の始まりだよ！"], "skill": "スターライト・ドパミンシャワー！"}, {"name": "アオイ", "slug": "aoi", "desc": "冷静な計算派", "lines": ["計算通り。", "まだ序章よ。", "読み通りね。", "連鎖は加速する。", "美しい盤面だわ。", "止める理由がない。", "理論値を超える。", "完全な支配よ。", "星の配置すら味方ね。", "証明完了。"], "skill": "フローズン・ロジックバースト！"}, {"name": "ヒカリ", "slug": "hikari", "desc": "元気なぷに娘", "lines": ["ぷにっ！", "まだまだ跳ねるよ！", "いいぞいいぞ！", "止まんない止まんない！", "大暴れだー！", "ぷにぷに大行進！", "太陽まで跳ぶよ！", "すごすぎて笑える！", "宇宙一のぷに！", "伝説のぷにぷに！"], "skill": "サンシャイン・ぷにぷに大爆発！"}, {"name": "ユキ", "slug": "yuki", "desc": "雪の巫女", "lines": ["凛と。", "まだ冷たいわ。", "凍てつく連鎖。", "雪崩が来る。", "美しい結晶ね。", "止まらない吹雪。", "絶対零度よ。", "冬の女王の名にかけて。", "世界を白く染める。", "永遠の冬を。"], "skill": "ブリザード・クリスタルレクイエム！"}, {"name": "カエデ", "slug": "kaede", "desc": "紅葉のくのいち", "lines": ["いくで！", "まだまだや！", "燃えてきた！", "紅葉乱舞！", "止まらへん！", "大炎上や！", "嵐を呼ぶで！", "伝説の忍びや！", "天まで燃え上がれ！", "世界一のくのいちや！"], "skill": "紅葉・爆炎手裏剣！"}, {"name": "リン", "slug": "rin", "desc": "連鎖の研究者", "lines": ["ふむ。", "計算開始。", "データ通り。", "加速するよ。", "興味深い。", "理論値に接近。", "限界突破。", "完璧な連鎖式。", "宇宙の法則すら味方。", "証明完了だよ。"], "skill": "アルゴリズム・オーバードライブ！"}, {"name": "モチ", "slug": "mochi", "desc": "ロップイヤーうさぎ", "lines": ["ぴょん！", "まだ跳べるよ。", "耳が揺れる〜。", "ぴょんぴょん！", "すごいすごい！", "大ジャンプ！", "月まで跳ぶよ！", "止まれないの！", "宇宙うさぎだよ！", "伝説のぴょん！"], "skill": "もちもち・ムーンライトジャンプ！"}, {"name": "ミケ", "slug": "mike", "desc": "三毛猫", "lines": ["にゃん。", "まだにゃ。", "いい感じにゃ。", "爪がうずくにゃ。", "大暴れにゃ！", "魚が逃げるにゃ！", "止まらないにゃ！", "伝説の猫にゃ！", "月を掴むにゃ！", "神様の猫にゃ！"], "skill": "にゃんこ・フィッシュフィーバー！"}, {"name": "ピコ", "slug": "piko", "desc": "まるいロボット", "lines": ["ピコッ。", "連鎖、開始。", "順調です。", "加速します。", "出力、上昇中。", "限界に接近。", "オーバーヒート寸前。", "伝説の演算。", "宇宙規模の処理。", "完全勝利です。"], "skill": "ピコピコ・ハイパービーム！"}, {"name": "マリン", "slug": "marin", "desc": "海賊船の水兵", "lines": ["出航だよ！", "波に乗ってる！", "まだまだ航海は続くよ！", "嵐の予感…！", "大波が来るよ！", "止められない潮流だよ！", "海の底まで届け！", "伝説の航海だよ！", "世界中の海を制覇する！", "大海原の女王だよ！"], "skill": "グランド・タイダルウェーブ！"}, {"name": "ノア", "slug": "noa", "desc": "生意気パーカー娘", "lines": ["ふふん、見てなさい！", "まだまだ序の口よ！", "あら、ついてこれる？", "止まらないんだから！", "すごいでしょ、すごいでしょ！", "もう降参しちゃえば？", "あたしの本気、見せてあげる！", "伝説になるのはあたしよ！", "世界中があたしに夢中！", "女王様はあたしなんだから！"], "skill": "ハートブレイク・ツインテールラッシュ！"}, {"name": "ヴィオラ", "slug": "viola", "desc": "ゴスロリお嬢", "lines": ["うふふ、始まるわ。", "まだ眠い時間よ。", "あら、驚いた？", "闇は深まるばかり。", "素敵な悲鳴を聞かせて。", "もう逃げられないわ。", "夜の女王の舞踏会よ。", "永遠の夜へご招待。", "世界は闇に染まるの。", "私こそが夜そのもの。"], "skill": "ミッドナイト・パラソルレクイエム！"}, {"name": "カグヤ", "slug": "kaguya", "desc": "和風からかい娘", "lines": ["あらあら、始めるわよ。", "まだまだこれから。", "ついてこられるかしら？", "風が騒ぎ始めたわ。", "見事でしょう？", "もう手遅れよ。", "舞い踊りなさい。", "月夜の宴は終わらない。", "天女の舞を見せてあげる。", "私が月の女王よ。"], "skill": "扇風・からかい乱舞！"}, {"name": "ミミ", "slug": "mimi", "desc": "バニー耳メイド", "lines": ["ご主人様、見ててね！", "まだまだ跳べるよ！", "ついてこれるかな？", "ぴょんぴょん止まらない！", "すごいでしょう？", "もうメロメロだね！", "本気のご奉仕だよ！", "伝説のメイドになるの！", "世界一可愛いのは私！", "女王様メイドは私だよ！"], "skill": "ぴょんぴょん・ご奉仕フィーバー！"}, {"name": "セリーヌ", "slug": "celine", "desc": "ドリルお嬢様", "lines": ["おほほ、始まりますわ！", "まだ序章ですわ。", "ついてこられますこと？", "優雅に参りますわ！", "見事でしょう？", "もう降参なさいな。", "私の本気、ご覧あれ！", "伝説のお嬢様ですわ！", "世界が私にひれ伏すの！", "女王は私ですわ！"], "skill": "ゴールデン・ドリルエレガンス！"}, {"name": "メル", "slug": "mel", "desc": "からかいナース", "lines": ["あら、ドキドキしてる？", "まだ診察中よ。", "脈が速くなってきたね。", "止まらない鼓動ね！", "すごい数値よ！", "もう手遅れかもね。", "本気の治療を始めるわ！", "伝説のナースになるの！", "世界中をドキドキさせる！", "女王様ナースは私よ！"], "skill": "ハートビート・ドキドキ注射！"}, {"name": "エルナ", "slug": "elna", "desc": "森カフェのエルフ店員", "lines": ["いらっしゃいませ！", "まだまだ膨らむのだ！", "森の恵みたっぷり！", "ふにふに大喜び！", "特製フルーツ盛り合わせ！", "森中お祭り騒ぎ！", "エルフの本気なのだ！", "千年カフェの看板メニュー！", "森の香り、銀河中へ！", "世界樹もびっくり！"], "skill": "ふにふに大繁殖！森の恵みスペシャル！"}, {"name": "レジーナ", "slug": "regina", "desc": "軍服の総司令", "lines": ["全軍、前進！", "砲撃、継続！", "戦況は我が軍有利！", "一斉射撃、用意！", "大戦果よ！", "全軍、突撃！", "総司令の本気よ！", "歴史に刻まれるわ！", "銀河艦隊、出撃！", "世界征服も夢じゃない！"], "skill": "全軍一斉射撃！ふにふに砲！"}, {"name": "ミランダ", "slug": "miranda", "desc": "褐色ギャル", "lines": ["いくよー！", "盛ってこ盛ってこー！", "映えてる映えてる！", "止まんないんだけど！", "盛り盛りじゃーん！", "パラパラ踊っちゃう！", "あたしの本気見せちゃう！", "プリクラに残そ！", "ギャルの星、輝いちゃう！", "歴史作っちゃった！"], "skill": "盛りすぎプリクラ・パラパラフィーバー！"}, {"name": "レオン", "slug": "ouji", "desc": "ふにふに王国の王子", "lines": ["ぼくについてきて！", "まだまだ行進は続くよ！", "いい感じだね！", "止まらない大行進！", "すごい、すごい！", "王国中が大騒ぎ！", "ぼくの本気だよ！", "伝説の王子になる！", "星空まで行進だ！", "世界中がぼくの王国！"], "skill": "王様の号令！ふにふに大行進！"}, {"name": "セバス", "slug": "shitsuji", "desc": "完璧すぎる執事", "lines": ["お任せください。", "まだ前菜でございます。", "お口に合いますか？", "メインディッシュです。", "見事な連鎖でございます。", "デザートもご用意を。", "執事の本気でございます。", "伝説のおもてなしを。", "星空のフルコースです。", "世界一の執事でございます。"], "skill": "おもてなしフルコース！"}, {"name": "ルーク", "slug": "kishi", "desc": "ふにふに守る騎士", "lines": ["守ってみせる！", "まだまだこれからだ！", "盾は揺るがない！", "騎士の誇りにかけて！", "見事な連鎖だ！", "ふにふには渡さない！", "聖なる光よ、集え！", "伝説の騎士になる！", "星空を守り抜く！", "世界を救う騎士だ！"], "skill": "聖なる盾！ふにふにガード！"}, {"name": "ノクス", "slug": "mahou", "desc": "星読み魔法使い", "lines": ["星が告げている…", "まだ詠唱中だよ。", "いい流れだね。", "魔法が加速する！", "星屑が舞い上がる！", "運命が動き出した！", "本気の魔法だよ！", "伝説の魔法使いになる！", "銀河の星々よ、集え！", "宇宙の真理に触れた！"], "skill": "星屑マジック！色変えの呪文！"}, {"name": "ジン", "slug": "kaizoku", "desc": "ふにふに海賊船長", "lines": ["出航だぜ！", "まだまだ波に乗るぜ！", "いい風が吹いてきた！", "嵐でも止まらねえ！", "大波が来るぞ！", "お宝は目の前だ！", "船長の本気だぜ！", "伝説の海賊になる！", "星空の海を制覇する！", "世界中の宝は俺のものだ！"], "skill": "大砲一斉発射！お宝ふにふに砲！"}];
 // 画像・ボイスは assets/<slug>.js に分離（画質・音質回復とファイルサイズ上限対策）
 for(const ch of CHARACTERS){const a=(window.__FUNI_ASSETS||{})[ch.slug]||{};ch.img=a.img||'';ch.atk=a.atk||a.img||'';ch.pose3=a.pose3||a.img||''}
 const VOICE_CLIPS=CHARACTERS.map(ch=>((window.__FUNI_ASSETS||{})[ch.slug]||{}).voices||[]);
@@ -703,6 +708,11 @@ const TECH_NAMES=[
  [['いらっしゃいステップ','若葉タップ','森カフェ開店'],['ふにふに収穫祭','若葉ラッシュ','特製フルーツアタック'],['森の恵み大放出','ふにふに大繁殖フィーバー','世界樹の祝福'],['千年カフェ伝説の宴','森羅万象フルコース','世界樹開花スペシャル']],
  [['全軍前進ステップ','敬礼タップ','作戦開始'],['一斉射撃ラッシュ','ふにふに砲・序章','総司令の号令'],['大艦隊フィーバー','ふにふに砲・全力射撃','世界征服作戦'],['銀河艦隊総攻撃','伝説の総司令降臨','宇宙征服完了']],
  [['アゲアゲステップ','盛りタップ','映えショット'],['パラパララッシュ','盛り盛りフィーバー','プリクラ序章'],['盛りすぎ大爆発','パラパラ大旋風','ギャル神降臨'],['宇宙一盛れた連鎖','伝説のギャル祭り','歴史に残る盛り']],
+ [["号令ステップ", "王子様タップ", "行進の序曲"], ["大行進ラッシュ", "王冠キラキラ", "レオン旋風"], ["王国フィーバー", "ふにふに大行進", "号令ドミノ"], ["伝説の王子降臨", "世界中が王国祭り", "王様の最終号令"]],
+ [["おもてなしステップ", "銀トレイタップ", "前菜の序曲"], ["フルコースラッシュ", "執事旋風", "サーブ・ドミノ"], ["完璧な給仕フィーバー", "メインディッシュ大連鎖", "セバスの本気"], ["伝説の執事降臨", "世界一のおもてなし", "最終フルコース"]],
+ [["盾ステップ", "騎士タップ", "守りの序曲"], ["聖剣ラッシュ", "ガード旋風", "ルーク・ドミノ"], ["聖なる盾フィーバー", "ふにふにガード大連鎖", "騎士の本気"], ["伝説の騎士降臨", "世界を救う盾", "最終聖剣"]],
+ [["詠唱ステップ", "星屑タップ", "魔法の序曲"], ["星屑ラッシュ", "マジック旋風", "ノクス・ドミノ"], ["銀河魔法フィーバー", "色変え大連鎖", "魔法使いの本気"], ["伝説の魔法使い降臨", "宇宙の真理の呪文", "最終星屑マジック"]],
+ [["出航ステップ", "船長タップ", "波乗りの序曲"], ["大砲ラッシュ", "海賊旋風", "ジン・ドミノ"], ["お宝フィーバー", "大砲一斉発射", "船長の本気"], ["伝説の海賊降臨", "世界中の宝大作戦", "最終お宝ふにふに砲"]],
 ];
 const lastTechName={};
 function pickTechName(charIdx,chain){
@@ -712,7 +722,7 @@ function pickTechName(charIdx,chain){
  if(opts.length>1&&name===lastTechName[charIdx])name=opts[(opts.indexOf(name)+1)%opts.length];
  lastTechName[charIdx]=name;return name;
 }
-const CHAR_THEME=[['#ff8fb3','#c2185b','★'],['#7fd4ff','#1565c0','☾'],['#ffd54f','#ef6c00','☀'],['#b3e5fc','#0277bd','❄'],['#ffab91','#bf360c','🍁'],['#ce93d8','#6a1b9a','◆'],['#fff59d','#f9a825','♥'],['#ffccbc','#d84315','🐾'],['#80deea','#00838f','✦'],['#7fe7ff','#0277bd','⚓'],["#ff9ec7", "#c2185b", "♥"],["#b39ddb", "#4527a0", "☂"],["#ffab91", "#bf360c", "扇"],["#f8bbd0", "#ad1457", "🐰"],["#ffe082", "#f9a825", "♛"],["#ce93d8", "#6a1b9a", "✚"],["#a7f3c9","#2e7d32","🌿"],["#f8bbd0","#880e4f","🎖"],["#ffe082","#f57f17","💅"]];
+const CHAR_THEME=[['#ff8fb3','#c2185b','★'],['#7fd4ff','#1565c0','☾'],['#ffd54f','#ef6c00','☀'],['#b3e5fc','#0277bd','❄'],['#ffab91','#bf360c','🍁'],['#ce93d8','#6a1b9a','◆'],['#fff59d','#f9a825','♥'],['#ffccbc','#d84315','🐾'],['#80deea','#00838f','✦'],['#7fe7ff','#0277bd','⚓'],["#ff9ec7", "#c2185b", "♥"],["#b39ddb", "#4527a0", "☂"],["#ffab91", "#bf360c", "扇"],["#f8bbd0", "#ad1457", "🐰"],["#ffe082", "#f9a825", "♛"],["#ce93d8", "#6a1b9a", "✚"],["#a7f3c9","#2e7d32","🌿"],["#f8bbd0","#880e4f","🎖"],["#ffe082","#f57f17","💅"],["#ffe082", "#c62828", "♔"],["#b0bec5", "#263238", "🍽"],["#90caf9", "#1565c0", "🛡"],["#b39ddb", "#4527a0", "✦"],["#ffab91", "#bf360c", "☠"]];
 const charImgCache={};
 function charImg(i){if(!charImgCache[i]){const im=new Image();im.src=CHARACTERS[i].img;charImgCache[i]=im}return charImgCache[i]}
 const boardBgCache={};
@@ -781,7 +791,7 @@ function renderCutin(side,ch,chain,useSkill,label,tech){try{
  el._hideTimer=setTimeout(()=>el.classList.remove('show'),1500);
 }catch(e){console.warn('cutin skipped',e)}}
 function showCancel(){try{const el=ensureFx('cancelFx','<span>相殺！</span>');el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){console.warn('cancelFx skipped',e)}}
-const WIN_LINES=['やったー！星の魔法、大成功！','計算通り。私の勝ちよ。','ぷにぷに大勝利だよ！','雪の祝福は私にあったわ。','ふふん、忍びの勝ちだね。','証明完了。私の理論が正しかった。','もちもち大勝利なの！','にゃはは！あたしの勝ちにゃ！','ショウリ、キマシタ。ピコピコ！','よーし！大漁、大勝利だ！','ふふん、あたしの勝ちよ！ざまぁないわね！','うふふ、夜は私のものよ。','あらあら、お月様も笑ってるわ。','ご奉仕完了です、ご主人様♪','おほほ！格の違いが分かったかしら？','ふふ、注射の時間は終わりよ。','やったのだ！森カフェ大繁盛なのだ！','大勝利よ！全軍、敬礼！','やったー！大勝利！あたし最強じゃん！'];
+const WIN_LINES=['やったー！星の魔法、大成功！','計算通り。私の勝ちよ。','ぷにぷに大勝利だよ！','雪の祝福は私にあったわ。','ふふん、忍びの勝ちだね。','証明完了。私の理論が正しかった。','もちもち大勝利なの！','にゃはは！あたしの勝ちにゃ！','ショウリ、キマシタ。ピコピコ！','よーし！大漁、大勝利だ！','ふふん、あたしの勝ちよ！ざまぁないわね！','うふふ、夜は私のものよ。','あらあら、お月様も笑ってるわ。','ご奉仕完了です、ご主人様♪','おほほ！格の違いが分かったかしら？','ふふ、注射の時間は終わりよ。','やったのだ！森カフェ大繁盛なのだ！','大勝利よ！全軍、敬礼！','やったー！大勝利！あたし最強じゃん！',"やった！ぼくの勝ちだよ！","お見事でした。私の勝ちでございます。","勝ったぞ！ふにふには守り抜いた！","星の導き通り、ぼくの勝ちだよ。","がはは！俺の勝ちだぜ！"];
 function playResultVoice(idx){try{const a=new Audio(VOICE_CLIPS[idx][11]||VOICE_CLIPS[idx][10]);a.volume=voiceVol();(a.play()||Promise.resolve()).catch(()=>{})}catch(e){}}
 function showResult(win){try{
  const el=ensureFx('resultFx','<img class="main" alt=""><img class="sub" alt=""><div class="big"></div><div class="line"></div>');
@@ -855,6 +865,11 @@ const SKILL_DEFS=[
  {desc:'森のふにふにが大繁殖して敵全員のNEXTを葉っぱで10秒間隠す（見えないのだ）。自分の予告おじゃまも12個、森の恵みに変わって消える',type:'manual',cost:90},
  {desc:'全軍一斉射撃！敵全員におじゃま9個を撃ち込み、自分の予告おじゃまも12個、補給物資と相殺して消す。敬礼！',type:'manual',cost:100},
  {desc:'盛りすぎプリクラで敵全員の盤面の色8個が派手にシャッフルされ、敵ゲージ20も没収。自分の予告おじゃま6個も盛れて消える',type:'manual',cost:90},
+ {desc:'王様の号令でふにふにが大行進！予告おじゃま12個が退散し、NEXTとNEXT2が同色ペアに整列する（整列は得意）',type:'auto',cost:100},
+ {desc:'完璧なおもてなしで敵がうっとり。敵全員のゲージ30を没収し、敵のNEXTをぐちゃぐちゃの色に盛り付ける',type:'manual',cost:80},
+ {desc:'聖なる盾で予告おじゃま18個を防ぎ、反撃で敵全員におじゃま6個を撃ち返す。守りも攻めも騎士の務め',type:'manual',cost:110},
+ {desc:'色変えの呪文で自分の盤面の少ない色10個が最多色に染まる。星読みは当たる（たぶん）',type:'auto',cost:80},
+ {desc:'大砲一斉発射！敵全員の盤面におじゃま1段が即落下し、自分の予告おじゃま6個も吹き飛ぶ。お宝はふにふに',type:'manual',cost:90},
 ];
 let ruleMode='normal',netRule='normal';
 // ---- チーム戦: あか(0)/あお(1)。teamMode時は敵チームにだけおじゃま・スキルが飛ぶ ----
@@ -870,8 +885,8 @@ const skillStats={player:0,cpu:0,extra:0,net:0};
 
 // ---- 敵スキル被弾表示: 誰の何を受けているか盤面上で分かるように ----
 let debuffSrc={}; // kind -> {char, until}
-const DEBUFF_LABELS={freeze:'❄ 凍結中',reverse:'⇄ 左右逆転',dark:'🌙 暗転',giant:'🔍 巨大化',fast:'⏩ 速落下',blind:'🙈 NEXT隠し',shuffle:'🌀 色入れ替え',mirror:'🌊 盤面反転',next:'🎲 NEXTぐちゃぐちゃ',delivery:'📦 おじゃま即日配送',salute:'🫡 一斉射撃',purikura:'✨ プリクラ加工'};
-const INSTANT_DEBUFF={4:'shuffle',9:'mirror',10:'next',14:'delivery',17:'salute',18:'purikura'};
+const DEBUFF_LABELS={freeze:'❄ 凍結中',reverse:'⇄ 左右逆転',dark:'🌙 暗転',giant:'🔍 巨大化',fast:'⏩ 速落下',blind:'🙈 NEXT隠し',shuffle:'🌀 色入れ替え',mirror:'🌊 盤面反転',next:'🎲 NEXTぐちゃぐちゃ',delivery:'📦 おじゃま即日配送',salute:'🫡 一斉射撃',purikura:'✨ プリクラ加工',butler:'🍽 おもてなし',shield:'🛡 聖なる盾',cannon:'☠ 大砲発射'};
+const INSTANT_DEBUFF={4:'shuffle',9:'mirror',10:'next',14:'delivery',17:'salute',18:'purikura',20:'butler',21:'shield',23:'cannon'};
 let lastDebuffHtml=null;
 function noteDebuff(kind,charIdx,until){debuffSrc[kind]={char:charIdx,until};updateDebuffUI(true)}
 function noteInstantDebuff(charIdx){const k=INSTANT_DEBUFF[charIdx];if(k)noteDebuff(k,charIdx,performance.now()+2600)}
@@ -1024,7 +1039,7 @@ async function settleSkillBoardPlayer(){
  if(epoch!==matchEpoch)return;
  draw();updateSide();
 }
-const SKILL_TARGETED=new Set([3,4,7,9,10,11,14,15,16,17,18]); // skills that hit opponents
+const SKILL_TARGETED=new Set([3,4,7,9,10,11,14,15,16,17,18,20,21,23]); // skills that hit opponents
 function boardOfDesc(d){return d==='player'?board:d==='main'?cpuBoard:extraCpus[d].board}
 function queueOfDesc(d){return d==='player'?queue:d==='main'?cpuQueue:extraCpus[d].queue}
 // Permute n occupied color cells (くのいちの細工). Avoids handing the
@@ -1173,6 +1188,29 @@ function activateSkill(side,idx){
    hitOppBoards((d,b)=>shuffleBoardColors(b,8));
    hitOpponents(d=>drainGaugeOf(d,20));
    break}
+  case 19:{ // レオン: 王様の号令で予告退散+NEXT整列
+   cutPending(12);
+   const top=topColors(ownBoard)[0];
+   ownQueue[0]=[top,top];ownQueue[1]=[top,top];
+   if(side==='player')updateSide();break}
+  case 20:{ // セバス: おもてなしで敵ゲージ没収+NEXTぐちゃぐちゃ
+   hitOpponents(d=>{drainGaugeOf(d,30);rerollQueue(queueOfDesc(d));if(d==='player')updateSide()});
+   break}
+  case 21:{ // ルーク: 聖なる盾で予告を防いで反撃
+   cutPending(18);
+   netAmt=skillOjamaAmount(6);
+   hitOpponents(d=>addPendingTo(d,skillOjamaAmount(6)));
+   break}
+  case 22:{ // ノクス: 色変えの呪文で少ない色を最多色に
+   const top=topColors(ownBoard)[0];
+   const cells=[];for(let y=0;y<TOTAL;y++)for(let x=0;x<COLS;x++){const c=ownBoard[y][x];if(c>=0&&c<5&&c!==top)cells.push([x,y])}
+   for(let i=cells.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]]}
+   cells.slice(0,10).forEach(([x,y])=>ownBoard[y][x]=top);
+   boardChanged=true;break}
+  case 23:{ // ジン: 大砲一斉発射で敵盤面におじゃま1段即落下
+   cutPending(6);
+   hitOppBoards((d,b)=>dropOjama(b,6));
+   break}
  }
  if(Math.random()<0.25){addSelfGauge(20);try{skillRain()}catch(e){}
   if(side==='player')$('speech').textContent=CHARACTERS[charIdx].skill+' 大成功！ゲージ+20';}
@@ -1220,6 +1258,9 @@ function applyNetSkill(m){
   case 16:fxUntil.blind=performance.now()+10000;updateSide();break;
   case 17:pendingPlayer=Math.min(180,pendingPlayer+(m.amt||skillOjamaAmount(9)));sfx('ojamaWarn');break;
   case 18:shuffleBoardColors(board,8);skillGauge=Math.max(0,skillGauge-20);updateSkillUI();settlePlayerBoardChanged();break;
+  case 20:skillGauge=Math.max(0,skillGauge-30);rerollQueue(queue);updateSkillUI();updateSide();break;
+  case 21:pendingPlayer=Math.min(180,pendingPlayer+(m.amt||skillOjamaAmount(6)));sfx('ojamaWarn');break;
+  case 23:dropOjama(board,6);settlePlayerBoardChanged();sfx('ojamaWarn');break;
  }
  for(const kind of['freeze','reverse','dark','giant','fast','blind'])if(fxActive(fxUntil[kind]))noteDebuff(kind,m.char,fxUntil[kind]);
   noteInstantDebuff(m.char);
@@ -1722,7 +1763,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.9.1';
+const GAME_VERSION='1.10.0';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}

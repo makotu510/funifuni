@@ -41,7 +41,7 @@ button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
 #controls button{font-size:25px;padding:15px 0;background:linear-gradient(180deg,#4a3a63,#2b2144)}
 #controls .drop{background:linear-gradient(180deg,#ffe36e,#f6a94e);color:#24113d}
 #title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;padding:16px 6px;gap:12px;background:radial-gradient(circle at 50% 30%,#5b2a86,#24104d 55%,#10051f)}
-#title h1{font-size:52px;text-shadow:5px 5px 0 #ff3d81,9px 9px 0 #000}
+#title h1{display:block;font-size:52px;text-shadow:5px 5px 0 #ff3d81,9px 9px 0 #000}
 #title p{font-weight:900;margin:0}
 #charSelect{display:grid;grid-template-columns:repeat(8,104px);gap:8px;justify-content:center}
 #charSelect button{width:104px!important;font-size:19px!important;padding:11px 4px!important;background:#3a2c52!important;color:#fff!important}
@@ -56,7 +56,7 @@ button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
 #msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;line-height:1.35;text-align:center;background:#10051fcc;font-size:34px;font-weight:1000;text-shadow:4px 4px #000;padding:20px}
 #chain{height:26px;font-size:20px;font-weight:1000;color:#ffe36e;text-shadow:3px 3px #000}
 small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.5}
-@media(max-width:560px){h1{display:none}small{display:none}#chain{height:22px;font-size:18px}#chara{height:86px}#speech{font-size:11px;min-height:24px;padding:3px 2px}#side{width:104px;gap:4px}.box span{font-size:19px}.dot{width:24px;height:24px}h1{font-size:23px}}
+@media(max-width:560px){body>h1{display:none}#title h1{display:block}small{display:none}#chain{height:22px;font-size:18px}#chara{height:86px}#speech{font-size:11px;min-height:24px;padding:3px 2px}#side{width:104px;gap:4px}.box span{font-size:19px}.dot{width:24px;height:24px}h1{font-size:23px}}
 @media(max-width:560px){#side{gap:3px}#chara{height:48px}#speech{min-height:20px}.box span{font-size:16px}#next .dot{width:26px;height:26px}#next2 .dot{width:18px;height:18px}select,button{padding:4px 2px;font-size:12px}.box{padding:3px 5px}#ojamaBar{height:18px;font-size:15px}#charSelect button{width:92px!important;font-size:16px!important}}
 #charSelect img{display:block;width:100%;height:84px;object-fit:cover;object-position:top;margin-bottom:4px}
 #cpuBox{display:flex;flex-direction:row;align-items:stretch;gap:4px;padding:4px}#cpuBox.hidden{display:none!important}#cpuChara{width:54px!important;height:auto!important;object-fit:cover;object-position:top}#cpuMid{display:flex;flex-direction:column}#cpuCv{height:96px;width:auto}#cpuLabel{font-size:12px;padding:1px}#cpuInfo{font-size:10px;padding:1px}
@@ -452,12 +452,36 @@ function buildCutin(side){
  el._flash=el.querySelector('.flash');el._chain=el.querySelector('.chainBig');el._skill=el.querySelector('.skillBig');
  return el;
 }
-function showCutin(side,ch,chain,useSkill){try{
+let cpuCutinQueue=[],cpuCutinTimer=null,lastCpuCutinAt=0;
+function pumpCpuCutin(){
+ if(cpuCutinTimer||!cpuCutinQueue.length)return;
+ const wait=650-(performance.now()-lastCpuCutinAt);
+ if(wait>0){cpuCutinTimer=setTimeout(()=>{cpuCutinTimer=null;pumpCpuCutin()},wait);return}
+ const q=cpuCutinQueue.shift();lastCpuCutinAt=performance.now();
+ renderCutin('cpu',q.ch,q.chain,q.useSkill);
+ if(q.onShow)try{q.onShow()}catch(e){}
+ if(cpuCutinQueue.length)cpuCutinTimer=setTimeout(()=>{cpuCutinTimer=null;pumpCpuCutin()},650);
+}
+function showCutin(side,ch,chain,useSkill,onShow){
  if(chain<2||!ch)return; // 1連鎖はカットインなし（ボイス・セリフのみ）
+ if(side==='cpu'){
+  // 6人戦: 全相手のカットインを順番に出す。同じキャラの待機分は最新に差し替え、
+  // 待機が溜まりすぎたら古い低連鎖から捨てて最新を優先する。
+  cpuCutinQueue=cpuCutinQueue.filter(q=>q.ch!==ch);
+  cpuCutinQueue.push({ch,chain,useSkill,onShow});
+  while(cpuCutinQueue.length>5){
+   let drop=0;for(let i=1;i<cpuCutinQueue.length;i++)if(cpuCutinQueue[i].chain<cpuCutinQueue[drop].chain)drop=i;
+   cpuCutinQueue.splice(drop,1);
+  }
+  pumpCpuCutin();return;
+ }
+ renderCutin(side,ch,chain,useSkill);
+}
+function renderCutin(side,ch,chain,useSkill){try{
  const idx=CHARACTERS.indexOf(ch),th=CHAR_THEME[idx]||CHAR_THEME[0];
  const tier=chain>=7?4:chain>=5?3:chain>=3?2:1;
  const pool=cutinPools[side]||(cutinPools[side]=[]);
- if(pool.length<2)pool.push(buildCutin(side));
+ if(pool.length<1)pool.push(buildCutin(side));
  const el=pool[cutinTurn[side]++%pool.length];
  el.className='fxCut '+side+' tier'+tier;
  el.style.setProperty('--c1',th[0]);el.style.setProperty('--c2',th[1]);
@@ -505,12 +529,15 @@ window.debugResult=(win=true,cpu=true)=>{cpuOn=cpu;showResult(win)};
 
 window.debugCutin=(chain=7,side='player')=>showCutin(side,CHARACTERS[side==='cpu'?cpuCharIndex:charIndex],chain,true);
 
-function cpuSay(chain,isFinal=false,totalChain=chain){
- const ch=CHARACTERS[cpuCharIndex];if(!ch)return;
+function oppSay(charIdx,chain,isFinal=false,totalChain=chain){
+ const ch=CHARACTERS[charIdx];if(!ch)return;
  const useSkill=isFinal&&totalChain>=3;
- $('cpuSpeech').textContent=useSkill?ch.skill:ch.lines[Math.min(chain,10)-1];try{showCutin('cpu',ch,chain,useSkill)}catch(e){}
- try{if(cpuVoiceAudio)cpuVoiceAudio.pause();cpuVoiceAudio=new Audio(VOICE_CLIPS[cpuCharIndex][useSkill?10:Math.min(chain,10)-1]);cpuVoiceAudio.volume=.9;cpuVoiceAudio.playbackRate=1.12;cpuVoiceAudio.play()}catch(e){}
+ if(!$('cpuBox').classList.contains('hidden'))$('cpuSpeech').textContent=useSkill?ch.skill:ch.lines[Math.min(chain,10)-1];
+ const voice=()=>{try{if(cpuVoiceAudio)cpuVoiceAudio.pause();cpuVoiceAudio=new Audio(VOICE_CLIPS[charIdx][useSkill?10:Math.min(chain,10)-1]);cpuVoiceAudio.volume=.9;cpuVoiceAudio.playbackRate=1.12;cpuVoiceAudio.play()}catch(e){}};
+ if(chain>=2){try{showCutin('cpu',ch,chain,useSkill,voice)}catch(e){voice()}}
+ else voice();
 }
+function cpuSay(chain,isFinal=false,totalChain=chain){oppSay(cpuCharIndex,chain,isFinal,totalChain)}
 function charaSay(chain,isFinal=false,totalChain=chain){
  const ch=CHARACTERS[charIndex];
  const useSkill=isFinal&&totalChain>=3;
@@ -942,14 +969,14 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 
 // ---- CPU battle ----
 const CPU_INTERVAL=[0,3400,1650,780]; // ms between CPU placements (weak/normal/strong), fall anim 700/550/260ms included in turn
-const GAME_VERSION='1.0.0';
+const GAME_VERSION='1.0.1';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
 // Firepower scaling by alive player count: 2P base, gradually weaker from 3P up
 // (full amount still sent to every opponent). Divisor multiplier / firepower:
-// 2P x1.0/100%, 3P x1.4/71%, 4P x1.8/56%, 5P x2.2/45%, 6P x2.6/38%.
-const OJAMA_COUNT_MULT=[0,1,1,1.4,1.8,2.2,2.6];
+// 2P x1.0/100%, 3P x1.6/62%, 4P x2.2/45%, 5P x2.9/34%, 6P x3.8/26%.
+const OJAMA_COUNT_MULT=[0,1,1,1.6,2.2,2.9,3.8];
 function alivePlayerCount(){try{if(onlineOn)return Math.max(2,netAliveList().length);if(cpuOn)return Math.max(2,cpuAliveCount())}catch(e){}return 2}
 function ojamaDivisor(){const n=Math.min(6,alivePlayerCount());return Math.round(marginDivisor()*OJAMA_COUNT_MULT[n])}
 function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now():0;marginPauseAt=0;marginShownSec=-1;updateOjamaBar(true)}
@@ -1220,6 +1247,7 @@ function extraCpuTick(){
   if(best){
    c.board=best.board;
    if(best.chain>0){
+    if(best.chain>=2)oppSay(c.char,best.chain,true,best.chain);
     const gained=best.score||0;c.score+=gained;
     let oj=Math.floor(gained/ojamaDivisor());
     const cancel=Math.min(c.pending,oj);c.pending-=cancel;oj-=cancel;
@@ -1638,7 +1666,7 @@ function netOnData(m){
     cpuPiece=pl.piece;cpuScore=pl.score;drawCpu()}
    drawMulti()}return}
  if(m.t==='ojama'){const me=netPlayers.get(netId);const amt=(m.n||0)+((Array.isArray(m.extra)&&m.extra.includes(netId))?1:0);if(amt>0&&me&&me.alive&&!netOver){pendingPlayer=Math.min(180,pendingPlayer+amt);sfx('ojamaWarn');updateOjamaBar(true)}return}
- if(m.t==='chain'){const pl=netPlayers.get(m.id);if(pl){cpuCharIndex=pl.char;netUpdateOppLabel();cpuSay(m.chain,m.chain===m.total,m.total)}return}
+ if(m.t==='chain'){const pl=netPlayers.get(m.id);if(pl){if(netRoster().length<=2){cpuCharIndex=pl.char;netUpdateOppLabel()}oppSay(pl.char,m.chain,m.chain===m.total,m.total)}return}
  if(m.t==='lose'){const pl=netPlayers.get(m.id);if(pl&&pl.alive){pl.alive=false;netCheckEnd();drawMulti()}return}
  if(m.t==='rematch'){netRematchVotes.add(m.id);
   if(state==='over'){netRematchNote('再戦希望 '+netRematchVotes.size+'/'+netRoster().length+'人');netMaybeRematch()}

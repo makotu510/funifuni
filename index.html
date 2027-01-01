@@ -1379,11 +1379,22 @@ function triggerChain(b){
  }
  return best;
 }
-function strongValue(sim,ctx){
+// Thinking profiles: placement speed is identical at every level (see
+// CPU_INTERVAL_MS); only the quality of thought differs.
+//  level 2 (ふつう): NEXT lookahead, narrower beam, some noise, fires
+//    3-4 chains readily, crushes only a 4+ threat.
+//  level 3 (つよい): NEXT/NEXT2 lookahead, wider beam, no noise, grows
+//    5-7 chains, crushes a 3+ threat, cancels incoming ojama eagerly.
+const CPU_BRAIN={
+ 2:{lookahead:1,beam:[8,8],weights:[0.55],noise:14000,potential:1.2,form:4,fire5:30,fire4:28,fire3:38,smallPenalty:18000,crushThreat:4,crushOj:3,incomingFire:12,triggerMult:2600},
+ 3:{lookahead:2,beam:[14,12,18],weights:[0.8,0.55],noise:0,potential:1.8,form:6,fire5:26,fire4:38,fire3:48,smallPenalty:45000,crushThreat:3,crushOj:2,incomingFire:8,triggerMult:4200}
+};
+function strongValue(sim,ctx,prof){
+ prof=prof||CPU_BRAIN[3];
  const b=sim.board;
  let filled=0,maxH=0;
  for(let x=0;x<COLS;x++){const h=columnHeight(b,x);maxH=Math.max(maxH,h);filled+=h}
- let value=potential(b)*1.8+formScore(b,true)*6;
+ let value=potential(b)*prof.potential+formScore(b,true)*prof.form;
  value-=columnHeight(b,2)*1100;
  if(b[HIDDEN][2]!==-1)value-=400000;
  for(let x=0;x<COLS;x++){const h=columnHeight(b,x);if(h>7)value-=(h-7)*(h-7)*900}
@@ -1392,68 +1403,86 @@ function strongValue(sim,ctx){
  const critical=maxH>=12||columnHeight(b,2)>=11;
  const danger=critical||maxH>=11||filled>=54||columnHeight(b,2)>=10;
  // Fire-now situations: dying, heavy incoming to cancel, or crushing a
- // player whose board is ready to fire 3+ chains (催促).
- const crush=ctx.threat>=3&&ctx.crushCd<=0;
- const mustFire=danger||ctx.incoming>=8||crush;
+ // player whose board is ready to fire a big chain (催促).
+ const crush=ctx.threat>=prof.crushThreat&&ctx.crushCd<=0;
+ const mustFire=danger||ctx.incoming>=prof.incomingFire||crush;
  // Digging: leftover ojama on the board is dead weight, worse under pressure.
  let ojamaLeft=0;for(const row of b)for(const c of row)if(c===9)ojamaLeft++;
- value-=ojamaLeft*(ctx.incoming>=8?900:250);
+ value-=ojamaLeft*(ctx.incoming>=prof.incomingFire?900:250);
  if(sim.chain>0){
   if(mustFire){
-   const enough=crush?(oj>=2||ctx.threat>=4&&oj>=1):ctx.incoming>=8?(oj>=Math.min(ctx.incoming,6)||sim.chain>=3):critical?(sim.chain>=2||oj>=3):(sim.chain>=3||oj>=8);
+   const enough=crush?(oj>=prof.crushOj||ctx.threat>=prof.crushThreat+1&&oj>=1):ctx.incoming>=prof.incomingFire?(oj>=Math.min(ctx.incoming,6)||sim.chain>=3):critical?(sim.chain>=2||oj>=3):(sim.chain>=3||oj>=8);
    value+=enough?90000+sim.chain*45000+oj*5000+(sim.score||0)*0.4:-25000+oj*3000;
   }else if(sim.chain>=6){
    value+=130000+sim.chain*35000+(sim.score||0)*0.35; // huge chain: fire it
-  }else if(sim.chain===5&&filled>=26){
+  }else if(sim.chain===5&&filled>=prof.fire5){
    value+=85000+(sim.score||0)*0.35; // mature board: 5-chain is enough
-  }else if(sim.chain===4&&filled>=38){
+  }else if(sim.chain===4&&filled>=prof.fire4){
    value+=50000+(sim.score||0)*0.3; // crowded board: take the 4-chain
-  }else if(sim.chain===3&&filled>=48){
+  }else if(sim.chain===3&&filled>=prof.fire3){
    value+=25000+(sim.score||0)*0.25; // no room left: take the 3-chain
   }else{
-   // Still building toward 6-8 chains: wasting the shape on a small
-   // chain is heavily bad, less so as room to grow runs out.
-   value-=(6-sim.chain)*(filled>=40?15000:45000);
+   // Still building: wasting the shape on a small chain is bad, less so
+   // as room to grow runs out.
+   value-=(6-sim.chain)*(filled>=40?prof.smallPenalty*0.35:prof.smallPenalty);
    value+=oj*1200;
   }
  }else if(mustFire){
   // Not firing when we must is bad, but digging/building out of mere
   // danger (not critical) can still beat wasting a 1-chain.
-  value-=(critical||ctx.incoming>=8||crush)?80000:20000;
+  value-=(critical||ctx.incoming>=prof.incomingFire||crush)?80000:20000;
  }
  return value;
 }
-function strongChoose(base,pair,nextPairs,ctx){
+function strongChoose(base,pair,nextPairs,ctx,level){
+ const prof=CPU_BRAIN[level]||CPU_BRAIN[3];
  ctx=Object.assign({incoming:0,threat:0,crushCd:0},ctx||{});
- let beam=uniquePlacements(base,pair).map(sim=>({sim,first:sim,value:strongValue(sim,ctx)}));
+ let beam=uniquePlacements(base,pair).map(sim=>({sim,first:sim,value:strongValue(sim,ctx,prof)+(prof.noise?Math.random()*prof.noise:0)}));
  if(!beam.length)return null;
  beam.sort((a,b)=>b.value-a.value);
  // If a fire-now placement exists, take the best one immediately.
  const top=beam[0];
  if(top.sim.chain>0&&top.value>80000)return top.first;
- beam=beam.slice(0,10);
- const weights=[0.7,0.45];
- for(let d=0;d<Math.min(2,nextPairs.length);d++){
+ beam=beam.slice(0,prof.beam[0]);
+ for(let d=0;d<Math.min(prof.lookahead,nextPairs.length);d++){
   const next=[];
   for(const node of beam){
    for(const sim of uniquePlacements(node.sim.board,nextPairs[d])){
     // Lookahead nodes use neutral context: no crush/incoming pressure.
-    next.push({sim,first:node.first,value:node.value+strongValue(sim,{incoming:0,threat:0,crushCd:99})*weights[d]});
+    next.push({sim,first:node.first,value:node.value+strongValue(sim,{incoming:0,threat:0,crushCd:99},prof)*prof.weights[d]});
    }
   }
   if(!next.length)break;
   next.sort((a,b)=>b.value-a.value);
-  beam=next.slice(0,d===0?8:12);
+  beam=next.slice(0,prof.beam[d+1]||12);
  }
  // Reward final boards that are genuinely ready to fire a big chain.
  for(const node of beam){
   if(node.sim.chain===0){
    const t=triggerChain(node.sim.board);
-   node.value+=t.chain*t.chain*4200+(t.chain>=5?30000:t.chain===4?12000:0)+Math.min(t.score,8000)*0.5;
+   node.value+=t.chain*t.chain*prof.triggerMult+(t.chain>=5?30000:t.chain===4?12000:0)+Math.min(t.score,8000)*0.5;
   }
  }
  beam.sort((a,b)=>b.value-a.value);
  return beam[0].first;
+}
+// One chooser for main and extra CPUs at every level. Level 1 (よわい)
+// thinks like a beginner: no lookahead, huge noise, frequent mistakes,
+// fires small chains immediately. Levels 2/3 use the brain profiles.
+function cpuChoose(base,pair,nextPairs,ctx,level){
+ if(level===1){
+  const cands=[];
+  for(let rot=0;rot<4;rot++)for(let x=0;x<COLS;x++){
+   const sim=simulatePlacement(base,pair,x,rot);if(!sim)continue;
+   let v=(sim.chain>0?sim.chain*3000+sim.cleared*200:0)+potential(sim.board)*0.3+Math.random()*90000;
+   v-=columnHeight(sim.board,2)*300;if(sim.board[HIDDEN][2]!==-1)v-=50000;
+   cands.push({...sim,v});
+  }
+  if(!cands.length)return null;
+  if(Math.random()<0.45)return cands[Math.floor(Math.random()*cands.length)]; // mistake placement
+  return cands.reduce((a,b)=>b.v>a.v?b:a);
+ }
+ return strongChoose(base,pair,nextPairs,ctx,level);
 }
 // How big a chain the player could fire right now (trigger point open).
 function playerThreatChain(){
@@ -1622,8 +1651,12 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 }
 
 // ---- CPU battle ----
-const CPU_INTERVAL=[0,3400,1650,780]; // ms between CPU placements (weak/normal/strong), fall anim 700/550/260ms included in turn
-const GAME_VERSION='1.5.0';
+// Placement speed is EQUAL at every CPU level: strength comes only
+// from thinking quality, never from placing faster.
+const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
+const CPU_FALL_MS=400; // falling animation duration (all levels)
+const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
+const GAME_VERSION='1.6.0';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1681,7 +1714,7 @@ function cpuDropY(x,rot){
  return y;
 }
 async function animateCpuPiece(best,epoch){
- const dur=cpuLevel===1?700:cpuLevel===2?550:260;
+ const dur=CPU_FALL_MS;
  const from={x:2,y:HIDDEN-1,rot:0},toY=cpuDropY(best.x,best.rot);
  const t0=performance.now();
  await new Promise(res=>{
@@ -1767,29 +1800,10 @@ async function cpuTurn(){
  cpuBusy=true;const epoch=matchEpoch;
  cpuSkillCheck();if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
  // CPU chooses with the same evaluator, but a little weaker/noisier.
- let best=null;const cands=[];
- if(cpuLevel===3){
-  const threat=playerThreatChain();
-  best=strongChoose(cpuBoard,[cpuPiece.a,cpuPiece.b],[cpuQueue[0],cpuQueue[1]],{incoming:pendingCpu,threat,crushCd:mainCpuCrushCd});
-  if(mainCpuCrushCd>0)mainCpuCrushCd--;
-  if(best&&threat>=3&&best.chain>=1)mainCpuCrushCd=2; // crushed: brief cooldown
- }
- for(let rot=0;cpuLevel!==3&&rot<4;rot++)for(let x=0;x<COLS;x++){
-  if(cpuLevel===1){
-   const sim=simulatePlacement(cpuBoard,[cpuPiece.a,cpuPiece.b],x,rot);if(!sim)continue;
-   // Weak CPU: no lookahead, fires small chains immediately, huge noise, frequent mistakes.
-   let v=(sim.chain>0?sim.chain*3000+sim.cleared*200:0)+potential(sim.board)*0.3+Math.random()*90000;
-   v-=columnHeight(sim.board,2)*300;if(sim.board[HIDDEN][2]!==-1)v-=50000;
-   cands.push({...sim,v});
-  }else{
-   const ev=evaluatePlacement(cpuBoard,[cpuPiece.a,cpuPiece.b],x,rot,[cpuQueue[0]],0);
-   if(ev)cands.push({...ev,v:ev.value+Math.random()*(cpuLevel===2?30000:6000)});
-  }
- }
- if(cands.length){
-  if(cpuLevel===1&&Math.random()<0.45)best=cands[Math.floor(Math.random()*cands.length)]; // mistake placement
-  else best=cands.reduce((a,b)=>b.v>a.v?b:a);
- }
+ const threat=playerThreatChain();
+ let best=cpuChoose(cpuBoard,[cpuPiece.a,cpuPiece.b],[cpuQueue[0],cpuQueue[1]],{incoming:pendingCpu,threat,crushCd:mainCpuCrushCd},cpuLevel);
+ if(mainCpuCrushCd>0)mainCpuCrushCd--;
+ if(best&&threat>=(cpuLevel===3?3:4)&&best.chain>=1)mainCpuCrushCd=2; // crushed: brief cooldown
  if(best&&cpuDebuffed(cpuFx)&&Math.random()<0.35){ // blind/dark/fast: hands slip
   const sims=[];for(let rot=0;rot<4;rot++)for(let x=0;x<COLS;x++){const sim=simulatePlacement(cpuBoard,[cpuPiece.a,cpuPiece.b],x,rot);if(sim)sims.push(sim)}
   if(sims.length)best=sims[Math.floor(Math.random()*sims.length)];
@@ -1798,7 +1812,7 @@ async function cpuTurn(){
  if(best){
   await animateCpuPiece(best,epoch);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   for(const cell of best.cells){cpuBoard[cell.y][cell.x]=cell.c;cpuLanded.set(cell.x+','+cell.y,performance.now())}
-  cpuPiece=null;gainGauge('cpu',0.8);drawCpu();await sleep(cpuLevel===3?110:180);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
+  cpuPiece=null;gainGauge('cpu',0.8);drawCpu();await sleep(CPU_CHAIN_SLEEP[0]);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   // Resolve CPU chains, send ojama to player.
   let chain=0,gained=0,cpuCellsCleared=0;const cpuTotalChain=resolveSim(cloneBoard(cpuBoard)).chain;
   while(true){
@@ -1807,7 +1821,7 @@ async function cpuTurn(){
    chain++;const cells=gs.flatMap(g=>g.cells);cpuCellsCleared+=cells.length;cpuSay(chain,chain===cpuTotalChain,cpuTotalChain);
    cpuFlash=new Set(cells.map(([x,y])=>x+','+y));if(cpuParticles.length>80)cpuParticles.splice(0,cpuParticles.length-80);
    for(const[x,y]of cells)for(let i=0;i<3;i++)cpuParticles.push({x:(x+.5)*CPU_CELL,y:(y-HIDDEN+.5)*CPU_CELL,vx:(Math.random()-.5)*5,vy:-Math.random()*5-1,life:1,c:cpuBoard[y][x]});
-   drawCpu();await sleep(cpuLevel===3?190:280);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
+   drawCpu();await sleep(CPU_CHAIN_SLEEP[1]);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
    cpuFlash.clear();
    // Ojama next to cleared puyos also disappear.
    const ojama=new Set();
@@ -1818,7 +1832,7 @@ async function cpuTurn(){
    for(const[x,y]of cells)cpuBoard[y][x]=-1;
    for(const key of ojama){const[x,y]=key.split(',').map(Number);cpuBoard[y][x]=-1}
     const cb=[0,0,8,16,32,64,96,128,160,192,224,256,288,320,352,384,416,448,480,512][chain]??512;const gb=gs.reduce((sum,g)=>sum+Math.max(0,g.cells.length-4),0);const colb=[0,0,3,6,12,24][gs.length]??24;gained+=cells.length*10*Math.max(1,cb+gb+colb);
-   gravityOn(cpuBoard);drawCpu();await sleep(cpuLevel===3?140:220);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
+   gravityOn(cpuBoard);drawCpu();await sleep(CPU_CHAIN_SLEEP[2]);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   }
   cpuScore+=gained;
   if(gained>0){let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('cpu'));const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();gainGauge('cpu',1.5+cpuCellsCleared*0.45+(chain-1)*2.2+cancel*0.45);if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
@@ -1857,13 +1871,13 @@ function setupExtraCpus(total){
  const used=new Set([charIndex,cpuCharIndex]);
  for(let i=2;i<total;i++){
   let ci;do{ci=Math.floor(Math.random()*CHARACTERS.length)}while(used.has(ci));used.add(ci);
-  extraCpus.push({char:ci,team:cpuTeamAssign[i],board:Array.from({length:TOTAL},()=>Array(COLS).fill(-1)),queue:[newPair(),newPair(),newPair()],alive:true,pending:0,score:0,crushCd:0,gauge:0,fx:{},boostUntil:0,fireUntil:0});
+  extraCpus.push({char:ci,team:cpuTeamAssign[i],board:Array.from({length:TOTAL},()=>Array(COLS).fill(-1)),queue:[newPair(),newPair(),newPair()],alive:true,pending:0,score:0,crushCd:0,gauge:0,fx:{},boostUntil:0,fireUntil:0,nextAt:0});
  }
  const multi=total>2;
  $('cpuBox').classList.toggle('hidden',multi||!cpuOn);
  $('multiBox').classList.toggle('hidden',!multi);
  buildMultiCpu();
- if(multi)extraTimer=setInterval(extraCpuTick,cpuLevel===3?1250:CPU_INTERVAL[cpuLevel]); // strong extras place instantly: slow them to match main CPU's animated pace
+ if(multi)extraTimer=setInterval(extraCpuTick,CPU_INTERVAL_MS); // extras tick at the same pace as the main CPU
 }
 function buildMultiCpu(){
  const box=$('multiBox');box.innerHTML='';box.dataset.n=String(1+extraCpus.length);
@@ -1912,24 +1926,19 @@ function extraCpuTick(){
   if(!c.alive)return;
   extraSkillCheck(c,idx);
   if(c.fx&&fxActive(c.fx.freeze||0))return;
+  if(c.nextAt&&performance.now()<c.nextAt)return; // chain animation time, same as main CPU
   const pair=c.queue.shift();c.queue.push(newPair());
-  let best=null;const cands=[];
-  if(cpuLevel===3){
-   const threat=playerThreatChain();
-   best=strongChoose(c.board,pair,[c.queue[0],c.queue[1]],{incoming:c.pending,threat,crushCd:c.crushCd||0}); // extras: same NEXT2 lookahead as main
-   if(c.crushCd>0)c.crushCd--;
-   if(best&&threat>=3&&best.chain>=1)c.crushCd=2;
+  const threat=playerThreatChain();
+  let best=cpuChoose(c.board,pair,[c.queue[0],c.queue[1]],{incoming:c.pending,threat,crushCd:c.crushCd||0},cpuLevel);
+  if(c.crushCd>0)c.crushCd--;
+  if(best&&threat>=(cpuLevel===3?3:4)&&best.chain>=1)c.crushCd=2;
+  if(best&&cpuDebuffed(c.fx)&&Math.random()<0.35){ // blind/dark/fast: hands slip
+   const sims=[];for(let rot=0;rot<4;rot++)for(let x=0;x<COLS;x++){const sim=simulatePlacement(c.board,pair,x,rot);if(sim)sims.push(sim)}
+   if(sims.length)best=sims[Math.floor(Math.random()*sims.length)];
   }
-  for(let rot=0;cpuLevel!==3&&rot<4;rot++)for(let x=0;x<COLS;x++){
-   const sim=simulatePlacement(c.board,pair,x,rot);if(!sim)continue;
-   let v=(sim.chain>0?sim.chain*3000+sim.cleared*200:0)+potential(sim.board)*(cpuLevel===1?0.3:1)+Math.random()*(cpuLevel===1?90000:cpuLevel===2?30000:6000);
-   v-=columnHeight(sim.board,2)*300;if(sim.board[HIDDEN][2]!==-1)v-=50000;
-   cands.push({...sim,v});
-  }
-  if(cands.length)best=(cpuLevel===1&&Math.random()<0.45)?cands[Math.floor(Math.random()*cands.length)]:cands.reduce((a,b)=>b.v>a.v?b:a);
-  if(best&&cpuDebuffed(c.fx)&&Math.random()<0.35&&cands.length)best=cands[Math.floor(Math.random()*cands.length)];
   if(best){
    c.board=best.board;gainGauge('extra',0.8,idx);
+   if(best.chain>0)c.nextAt=performance.now()+CPU_FALL_MS+CPU_CHAIN_SLEEP[0]+best.chain*(CPU_CHAIN_SLEEP[1]+CPU_CHAIN_SLEEP[2]); // same busy time as main CPU's animated turn
    if(best.chain>0){
     if(best.chain>=2)oppSay(c.char,best.chain,true,best.chain);
     const gained=best.score||0;c.score+=gained;
@@ -1981,7 +1990,7 @@ function startCpu(){
  $('cpuBtn').textContent='タイトルへ';
  $('cpuBox').classList.toggle('hidden',!cpuOn);
  clearInterval(cpuTimer);
- if(cpuOn){do{cpuCharIndex=Math.floor(Math.random()*CHARACTERS.length)}while(cpuCharIndex===charIndex);const ec=CHARACTERS[cpuCharIndex];$('cpuChara').src=ec.img;$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name+(teamMode?('（'+teamLabel(mainCpuTeam)+'・敵）'):'');$('cpuBox').className=teamMode?('team'+(mainCpuTeam===0?'A':'B')):'';$('cpuSpeech').textContent=ec.lines[0];reset();cpuReset();setupExtraCpus(Number(($('cpuCount')||{}).value||2));cpuTimer=setInterval(cpuTurn,CPU_INTERVAL[cpuLevel]);resetMargin(true);resize()}
+ if(cpuOn){do{cpuCharIndex=Math.floor(Math.random()*CHARACTERS.length)}while(cpuCharIndex===charIndex);const ec=CHARACTERS[cpuCharIndex];$('cpuChara').src=ec.img;$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name+(teamMode?('（'+teamLabel(mainCpuTeam)+'・敵）'):'');$('cpuBox').className=teamMode?('team'+(mainCpuTeam===0?'A':'B')):'';$('cpuSpeech').textContent=ec.lines[0];reset();cpuReset();setupExtraCpus(Number(($('cpuCount')||{}).value||2));cpuTimer=setInterval(cpuTurn,CPU_INTERVAL_MS);resetMargin(true);resize()}
  else resize();
  updateTeamBadge();
 }
@@ -2331,7 +2340,7 @@ function pollGamepad(){
 }
 requestAnimationFrame(pollGamepad);setInterval(()=>{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);if(gp&&!$('padStatus').textContent)$('padStatus').textContent='🎮 '+gp.id.slice(0,40)+' 接続中'},1000);addEventListener('pointerdown',()=>window.focus());
 
-function restartMatch(){pendingPlayer=0;pendingCpu=0;const rf=$('resultFx');if(rf)rf.style.display='none';reset();if(cpuOn&&!onlineOn){cpuReset();setupExtraCpus(cpuTotalPlayers);clearInterval(cpuTimer);cpuTimer=setInterval(cpuTurn,CPU_INTERVAL[cpuLevel]);resetMargin(true)}else resetMargin(false);updateOjamaBar(true);updateTeamBadge()}
+function restartMatch(){pendingPlayer=0;pendingCpu=0;const rf=$('resultFx');if(rf)rf.style.display='none';reset();if(cpuOn&&!onlineOn){cpuReset();setupExtraCpus(cpuTotalPlayers);clearInterval(cpuTimer);cpuTimer=setInterval(cpuTurn,CPU_INTERVAL_MS);resetMargin(true)}else resetMargin(false);updateOjamaBar(true);updateTeamBadge()}
 $('colors').onchange=()=>{if(!onlineOn&&!cpuOn)restartMatch()}; // 対戦中は再戦から反映
 
 // ---- Online versus (up to 6 players, battle royale): MQTT over WebSocket

@@ -1027,12 +1027,12 @@ function gainGauge(side,amt,idx){
  else if(side==='cpu'){cpuGauge=Math.min(cap,cpuGauge+amt)}
  else{const c=extraCpus[idx];if(c)c.gauge=Math.min(cap,(c.gauge||0)+amt)}
 }
-function maybeAutoSkill(side,idx){
+function maybeAutoSkill(side,idx,preDrop){
  if(!skillOn())return false;
  if(skillTypeOf(side,idx)!=='auto')return false;
  const g=side==='player'?skillGauge:side==='cpu'?cpuGauge:(extraCpus[idx]?extraCpus[idx].gauge||0:0);
  if(g<skillCostOf(side,idx))return false;
- if(side==='player'&&(state!=='play'||fxActive(fxUntil.freeze)))return false;
+ if(side==='player'&&((state!=='play'&&!preDrop)||fxActive(fxUntil.freeze)))return false;
  if(side==='cpu'&&fxActive(cpuFx.freeze))return false;
  if(side==='extra'&&extraCpus[idx]&&extraCpus[idx].fx&&fxActive(extraCpus[idx].fx.freeze||0))return false;
  return activateSkill(side,idx);
@@ -1720,6 +1720,7 @@ function reset(){
  score=0;maxChain=0;state='play';startedAt=performance.now();elapsedBeforePause=0;pausedAt=0;
  skillGauge=0;fxUntil={slow:0,fast:0,freeze:0,blind:0,dark:0,boost:0,fire:0,reverse:0,giant:0};debuffSrc={};updateDebuffUI(true);skillStats.player=0;skillStats.cpu=0;skillStats.extra=0;skillStats.net=0;updateSkillUI();
  $('msg').style.display='none';$('chain').textContent='';
+ const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}
  spawn();updateSide();draw();
 }
 function cellsOf(p=piece){
@@ -1793,6 +1794,11 @@ async function lockPiece(){
  for(const{x,y,c}of cellsOf())if(y>=0){board[y][x]=c;landed.set(x+','+y,performance.now())} sfx('land');
  piece=null;draw();
  await settleAndClear(epoch);if(epoch!==matchEpoch)return;
+ // 相手が連鎖中はおじゃまを落とさない（連鎖終了を待ってから予告分を落とす）
+ while(cpuOn&&pendingPlayer>0&&opponentChainActive()){await sleep(100);if(epoch!==matchEpoch)return}
+ // 自動スキルはおじゃま落下前に発動し、予告消去が間に合うようにする
+ if(cpuOn&&maybeAutoSkill('player',undefined,true)){skillResolving=true;try{await settleAndClear(epoch)}finally{skillResolving=false}if(epoch!==matchEpoch)return;
+  while(cpuOn&&pendingPlayer>0&&opponentChainActive()){await sleep(100);if(epoch!==matchEpoch)return}}
  if(cpuOn&&pendingPlayer>0){pendingPlayer=await animateOjama(pendingPlayer,epoch);if(epoch!==matchEpoch)return;draw();await sleep(120)}
  if(board[HIDDEN-1][2]!==-1||board[HIDDEN][2]!==-1){gameOver();return}
  state='play';spawn();draw();
@@ -1865,7 +1871,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.12.0';
+const GAME_VERSION='1.12.1';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1881,6 +1887,8 @@ function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now(
 function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='';el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
 function tickMargin(now){if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner()}}
 let cpuOn=false,cpuLevel=2,onlineOn=false,cpuBoard=null,cpuQueue=[],cpuPiece=null,cpuTimer=null,cpuScore=0,pendingPlayer=0,pendingCpu=0,cpuBusy=false,mainCpuCrushCd=0;
+let oppChainUntil=0; // online: opponent chain still resolving until this time
+function opponentChainActive(){if(performance.now()<oppChainUntil)return true;if(cpuBusy)return true;return extraCpus.some(c=>c.alive&&c.chainUntil&&performance.now()<c.chainUntil)}
 let cpuVisual=null,cpuFlash=new Set(),cpuLanded=new Map(),cpuParticles=[],cpuFallingOjama=[];const CPU_CELL=30;
 const cpuCv=document.getElementById('cpuCv'),cpuCtx=cpuCv.getContext('2d');
 function cpuReset(){
@@ -2047,6 +2055,7 @@ async function cpuTurn(){
   }
   cpuScore+=gained;
   if(gained>0){let oj=ojamaFrom(gained,fireMultOf('cpu'),chain);const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();gainGauge('cpu',3+cpuCellsCleared*0.9+(chain-1)*4.5+cancel*0.9);if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
+  while(pendingCpu>0&&state==='resolve'){await sleep(100);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}}
   if(pendingCpu>0){pendingCpu=await animateCpuOjama(pendingCpu,epoch);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}drawCpu()}
   if(cpuBoard[HIDDEN][2]!==-1||cpuBoard[HIDDEN-1][2]!==-1){cpuLose();cpuBusy=false;return}
   cpuSpawn();drawCpu();
@@ -2153,6 +2162,7 @@ function extraCpuTick(){
   if(best){
    c.board=best.board;gainGauge('extra',2.4,idx);
    if(best.chain>0)c.nextAt=performance.now()+CPU_FALL_MS+CPU_CHAIN_SLEEP[0]+best.chain*(CPU_CHAIN_SLEEP[1]+CPU_CHAIN_SLEEP[2]); // same busy time as main CPU's animated turn
+   if(best.chain>0)c.chainUntil=c.nextAt;
    if(best.chain>0){
     if(best.chain>=2)oppSay(c.char,best.chain,true,best.chain);
     const gained=best.score||0;c.score+=gained;
@@ -2162,7 +2172,7 @@ function extraCpuTick(){
     distributeOjama(idx,oj);
    }
   }
-  if(c.pending>0)c.pending=dropOjama(c.board,c.pending);
+  if(c.pending>0&&state!=='resolve')c.pending=dropOjama(c.board,c.pending); // プレイヤー連鎖中は落とさない
   if(c.board[HIDDEN][2]!==-1||c.board[HIDDEN-1][2]!==-1){c.alive=false;cpuMultiCheckEnd()}
  });
  drawMultiCpu();
@@ -2546,44 +2556,44 @@ const STORIES=[
 {hero:0,slug:'lulu',title:'ルル編「星祭りの落とし物」',intro:'星魔法使いルルと、ふにふにたちの星祭り。',
  stages:[
   {name:'第1話 メイド喫茶の星くず',opp:[13],allies:[],level:1,rule:'normal',
-   pre:[[0,'今日はふにふに王国の星祭り！　星くずキャンディをいっぱい集めるんだ！'],[13,'ご主人様、星くずキャンディは当店の名物ですよ♪　でも、連鎖対決に勝たないと渡せません！'],[0,'えーっ、ミミも星祭り実行委員だったの？'],[13,'ぴょんぴょん・ご奉仕フィーバーでおもてなししちゃいます！'],[0,'負けないよ！　ふにふにたち、行くよ！']],
+   pre:[[0,'今日はふにふに王国の星祭り！　星くずキャンディをいっぱい集めるんだ！'],[13,'ご主人様、星くずキャンディは当店の名物ですよ♪　でも、連鎖対決に勝たないと渡せません！'],[0,'えーっ、ミミも星祭り実行委員だったの？'],[13,'ぴょんぴょん跳ねて、とびっきりのおもてなししちゃいます！'],[0,'負けないよ！　ふにふにたち、行くよ！']],
    post:[[13,'ご主人様、強いです…！　星くずキャンディ、どうぞ♪'],[0,'やったー！　あれ、キャンディの中に星のカケラが混ざってる？'],[13,'それは空から落ちてきたんです。集めると願いが叶うとか…'],[0,'願い…！　よし、全部集めてみせる！']]},
   {name:'第2話 生意気パーカーと星のカケラ',opp:[10],allies:[],level:2,rule:'normal',
-   pre:[[10,'ふふん、星のカケラが欲しいの？　あたしも集めてるんだから、渡さないわよ！'],[0,'ノアも願いがあるの？'],[10,'あ、当たり前でしょ！　世界中があたしに夢中になる願いよ！'],[0,'それ、もう半分叶ってない…？'],[10,'うるさい！　ハートブレイク・ツインテールラッシュで泣かせてあげる！']],
+   pre:[[10,'ふふん、星のカケラが欲しいの？　あたしも集めてるんだから、渡さないわよ！'],[0,'ノアも願いがあるの？'],[10,'あ、当たり前でしょ！　世界中があたしに夢中になる願いよ！'],[0,'それ、もう半分叶ってない…？'],[10,'うるさい！　あたしの本気で泣かせてあげる！']],
    post:[[10,'くっ…あたしのカケラ、持っていきなさいよ…'],[0,'ありがとう！　ノアの願いも、きっと叶うよ'],[10,'ふ、ふふん！　当然でしょ！　…また遊んであげてもいいわよ']]},
   {name:'第3話 お嬢様の星空舞踏会',opp:[14,10],allies:[6],level:2,rule:'skill',
-   pre:[[14,'おほほ！　星祭りの舞踏会へようこそ。星のカケラは私のドレスの飾りですわ'],[0,'セリーヌ、そのカケラを返してほしいの！'],[6,'ぴょん！　ルル、モチも手伝うよ。2対2なら負けないの！'],[10,'あたしもセリーヌ側につくわ。さっきの雪辱よ！'],[14,'ゴールデン・ドリルエレガンスで優雅に参りますわ！']],
+   pre:[[14,'おほほ！　星祭りの舞踏会へようこそ。星のカケラは私のドレスの飾りですわ'],[0,'セリーヌ、そのカケラを返してほしいの！'],[6,'ぴょん！　ルル、モチも手伝うよ。2対2なら負けないの！'],[10,'あたしもセリーヌ側につくわ。さっきの雪辱よ！'],[14,'おほほ！　優雅に参りますわよ！']],
    post:[[14,'見事ですわ…カケラはお譲りします'],[6,'ぴょんぴょん！　チームワーク大勝利なの！'],[0,'あと1つで星が完成する…！　最後のカケラはどこだろう']]},
   {name:'最終話 総司令と星の願い',opp:[17],allies:[],level:3,rule:'skill',
-   pre:[[17,'止まりなさい、ルル。最後の星のカケラは軍が管理しているわ'],[0,'レジーナ！　どうして集めてるの？'],[17,'願いは国家機密よ。全軍一斉射撃！ふにふに砲の威力、見せてあげる'],[0,'私の願いは、みんなと星祭りを楽しむこと！　そのために負けられない！'],[17,'いい覚悟ね。なら、実力で奪ってみなさい！']],
+   pre:[[17,'止まりなさい、ルル。最後の星のカケラは軍が管理しているわ'],[0,'レジーナ！　どうして集めてるの？'],[17,'願いは国家機密よ。軍の本気、見せてあげるわ'],[0,'私の願いは、みんなと星祭りを楽しむこと！　そのために負けられない！'],[17,'いい覚悟ね。なら、実力で奪ってみなさい！']],
    post:[[17,'大勝利よ…あなたの願い、認めてあげる'],[0,'星が完成した！　願いは…みんなで星祭り、ずっと続けられますように！'],[17,'ふふ、敬礼。来年も一緒に祝いましょう'],[0,'やったー！　ふにふにたち、星空で大行進だよ！']]}]},
 {hero:4,slug:'kaede',title:'カエデ編「紅葉の里の秘伝書」',intro:'くのいちカエデと、消えた秘伝書の行方。',
  stages:[
   {name:'第1話 扇子のからかい娘',opp:[12],allies:[],level:1,rule:'normal',
-   pre:[[4,'里の秘伝書が盗まれたんや。犯人の手がかりは、この扇子の香り…'],[12,'あらあら、カエデちゃん。私を疑うなんて、からかいがいがあるわ'],[4,'カグヤ！　扇風・からかい乱舞の使い手はあんたやろ！'],[12,'疑いを晴らすには、連鎖対決で私に勝つことね。舞い踊りなさい']],
+   pre:[[4,'里の秘伝書が盗まれたんや。犯人の手がかりは、この扇子の香り…'],[12,'あらあら、カエデちゃん。私を疑うなんて、からかいがいがあるわ'],[4,'カグヤ！　その扇子、あんたのやろ！'],[12,'疑いを晴らすには、連鎖対決で私に勝つことね。舞い踊りなさい']],
    post:[[12,'見事。でも秘伝書は私じゃないわ。月夜に紫の影を見たの'],[4,'紫の影…ヴィオラやな。情報ありがとう、カグヤ'],[12,'あらあら、気をつけてね。夜は長いのよ']]},
   {name:'第2話 ゴスロリお嬢の夜会',opp:[11],allies:[],level:2,rule:'normal',
-   pre:[[11,'うふふ、夜会へようこそ。秘伝書？　私のパラソルの下に隠したかしら'],[4,'ヴィオラ、返してもらうで！　紅葉・爆炎手裏剣の本気、見せたる！'],[11,'素敵な悲鳴を聞かせて。ミッドナイト・パラソルレクイエムよ'],[4,'忍びの勝ち、見せたるわ！']],
+   pre:[[11,'うふふ、夜会へようこそ。秘伝書？　私のパラソルの下に隠したかしら'],[4,'ヴィオラ、返してもらうで！　うちの本気、見せたる！'],[11,'素敵な悲鳴を聞かせてちょうだい。夜はまだ始まったばかりよ'],[4,'忍びの勝ち、見せたるわ！']],
    post:[[11,'うふふ、強いわね。秘伝書は…メルの診療所に運ばれたわよ'],[4,'診療所？　なんでそんな所に…'],[11,'夜はまだ終わらないわ。気をつけて、カエデ']]},
   {name:'第3話 診療所のからかいナース',opp:[15,10],allies:[],level:2,rule:'skill',
-   pre:[[15,'あら、カエデ。脈が速いね。ドキドキしてる？'],[4,'メル！　秘伝書を返してや！'],[10,'あたしも手伝うわ。メルの注射、効くわよ〜'],[15,'ハートビート・ドキドキ注射で、2対1の治療を始めるわ！'],[4,'1対2でも忍びは負けへん！　いくで！']],
+   pre:[[15,'あら、カエデ。脈が速いね。ドキドキしてる？'],[4,'メル！　秘伝書を返してや！'],[10,'あたしも手伝うわ。メルの注射、効くわよ〜'],[15,'ふふ、2対1の治療を始めるわ。覚悟してね！'],[4,'1対2でも忍びは負けへん！　いくで！']],
    post:[[15,'すごい数値…治療完了。秘伝書は、実は里長が預けてたの'],[4,'里長が！？　なんでや…'],[15,'最後の試練よ。里長に勝てば、真の継承者だって']]},
   {name:'最終話 里長との最終試練',opp:[8],allies:[],level:3,rule:'skill',
-   pre:[[8,'カエデ、よく来た。秘伝書はここにある。ピコピコ・ハイパービームで守ってきた'],[4,'ピコが里長やったんか！？　ロボットやのに！'],[8,'伝説の演算。連鎖で私を超えた者だけが、秘伝書を開ける'],[4,'上等や！　世界一のくのいちの本気、見せたる！']],
+   pre:[[8,'カエデ、よく来た。秘伝書はここにある。ずっと守ってきました'],[4,'ピコが里長やったんか！？　ロボットやのに！'],[8,'伝説の演算。連鎖で私を超えた者だけが、秘伝書を開ける'],[4,'上等や！　世界一のくのいちの本気、見せたる！']],
    post:[[8,'完全勝利です。秘伝書は、あなたのもの'],[4,'開いてみるで…「秘伝は、仲間と笑うこと」…なんや、それ'],[8,'里の宝は、ふにふにたちとの絆。証明完了です'],[4,'ふふん、ええ試練やったわ。これからも里を守るで！']]}]},
 {hero:6,slug:'mochi',title:'モチ編「月までぴょん！」',intro:'ロップイヤーうさぎモチと、月への大ジャンプ。',
  stages:[
   {name:'第1話 三毛猫と魚市場',opp:[7],allies:[],level:1,rule:'normal',
-   pre:[[6,'月まで跳ぶには、月のカケラを集めなきゃなの！'],[7,'にゃはは！　魚市場に落ちてたカケラは、あたしのものにゃ！'],[6,'ミケ、お願い！　にゃんこ・フィッシュフィーバーでも負けないの！'],[7,'魚が逃げるにゃ！　かかってくるにゃ！']],
+   pre:[[6,'月まで跳ぶには、月のカケラを集めなきゃなの！'],[7,'にゃはは！　魚市場に落ちてたカケラは、あたしのものにゃ！'],[6,'ミケ、お願い！　魚市場ごと相手でも負けないの！'],[7,'魚が逃げるにゃ！　かかってくるにゃ！']],
    post:[[7,'負けたにゃ…カケラ、あげるにゃ'],[6,'ありがとう！　耳が揺れる〜。次はどこかな？'],[7,'ヒカリが太陽の丘で持ってたにゃ。気をつけるにゃ']]},
   {name:'第2話 太陽の丘のぷに娘',opp:[2],allies:[],level:2,rule:'normal',
-   pre:[[2,'ぷにっ！　モチも月のカケラ集めてるの？　あたしは太陽まで跳ぶんだ！'],[6,'ヒカリ、勝負なの！　もちもち・ムーンライトジャンプ！'],[2,'サンシャイン・ぷにぷに大爆発で止まんないよ！']],
+   pre:[[2,'ぷにっ！　モチも月のカケラ集めてるの？　あたしは太陽まで跳ぶんだ！'],[6,'ヒカリ、勝負なの！　月まで跳ぶ勢いでいくよ！'],[2,'あたしは止まんないよ！　太陽みたいに跳ねるんだ！']],
    post:[[2,'すごすぎて笑える！　モチの勝ちだね'],[6,'ぴょんぴょん！　あと2つで月が見えるの！'],[2,'残りはミミとノアが持ってるよ。頑張って！']]},
   {name:'第3話 メイドとパーカーの共闘',opp:[13,10],allies:[0],level:2,rule:'skill',
    pre:[[13,'ご主人様、月のカケラは当店の宝物です♪'],[10,'ふふん、2対2でもあたしたちが勝つわよ！'],[0,'モチ、私も手伝うよ！　星の魔法で援護する！'],[6,'ルル、ありがとう！　ぴょんぴょん止まらないの！']],
    post:[[13,'ご奉仕完了です…カケラ、どうぞ♪'],[0,'あと1つ！　最後はレオン王子が持ってるって'],[6,'王子様に勝って、月まで跳ぶの！']]},
   {name:'最終話 王子様と月の扉',opp:[19],allies:[],level:3,rule:'skill',
-   pre:[[19,'ぼくはふにふに王国の王子レオン。最後の月のカケラは、王冠の飾りだよ'],[6,'レオン、お願い！　月まで跳びたいの！'],[19,'王様の号令！ふにふに大行進に勝てたら、譲ってあげる'],[6,'伝説のぴょん、見せるの！　いくよ！']],
+   pre:[[19,'ぼくはふにふに王国の王子レオン。最後の月のカケラは、王冠の飾りだよ'],[6,'レオン、お願い！　月まで跳びたいの！'],[19,'ぼくに勝てたら、譲ってあげる。ふにふにたちも見てるよ'],[6,'伝説のぴょん、見せるの！　いくよ！']],
    post:[[19,'やった！　ぼくの負けだね。カケラはモチのものだよ'],[6,'月が見える…！　ぴょーん！　宇宙うさぎだよ！'],[19,'星空まで行進だ！　また一緒に跳ぼうね'],[6,'うん！　月からみんなに手を振るの！']]}]}
 ];
 
@@ -2666,6 +2676,8 @@ async function startStoryBattle(){
  cpuTeamAssign=[0,...sg.opp.map(()=>1),...sg.allies.map(()=>0),1,0,1].slice(0,6);
  cpuLevel=sg.level;
  await ensureCharAssets([st.hero,...preset]);
+ const me=CHARACTERS[charIndex];$('chara').src=me.img||CHAR_PLACEHOLDER;$('chara').alt=me.name;$('chara').classList.toggle('charLoading',!me.img);$('charaName').textContent=me.name;$('speech').textContent=me.lines[0];
+ document.querySelectorAll('#charSelect button').forEach((b,j)=>b.classList.toggle('selected',j===charIndex));
  netLeave();$('title').style.display='none';
  cpuOn=false;pendingPlayer=0;pendingCpu=0;
  startCpu(preset);
@@ -2678,12 +2690,12 @@ function showStoryResult(win){
   msg.innerHTML='勝ち！<span style="font-size:20px">'+sg.name+' クリア！</span>'
    +'<span><button id="storyNextBtn">'+(storyStage>=3?'エンディングへ':'次の話へ')+'</button><button id="storyTitleBtn">タイトルへ</button></span>';
   msg.style.display='flex';
-  $('storyNextBtn').onclick=()=>{ensureAudio();msg.style.display='none';showStoryDialogue('post')};
+  $('storyNextBtn').onclick=()=>{ensureAudio();msg.style.display='none';const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}showStoryDialogue('post')};
  }else{
   msg.innerHTML='負け…<span style="font-size:20px">'+sg.name+'</span>'
    +'<span><button id="storyRetryBtn">リトライ</button><button id="storyTitleBtn">タイトルへ</button></span>';
   msg.style.display='flex';
-  $('storyRetryBtn').onclick=()=>{ensureAudio();msg.style.display='none';startStory(storyIdx,storyStage)};
+  $('storyRetryBtn').onclick=()=>{ensureAudio();msg.style.display='none';const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}startStory(storyIdx,storyStage)};
  }
  $('storyTitleBtn').onclick=()=>{storyActive=false;$('cpuBtn').click()};
 }
@@ -2965,7 +2977,7 @@ function netOnData(m){
     cpuPiece=pl.piece;cpuScore=pl.score;drawCpu()}
    drawMulti()}return}
  if(m.t==='ojama'){const sender=netPlayers.get(m.id);if(teamMode&&sender&&sender.team===playerTeam)return;const me=netPlayers.get(netId);const amt=(m.n||0)+((Array.isArray(m.extra)&&m.extra.includes(netId))?1:0);if(amt>0&&me&&me.alive&&!netOver){pendingPlayer=Math.min(180,pendingPlayer+amt);sfx('ojamaWarn');updateOjamaBar(true)}return}
- if(m.t==='chain'){const pl=netPlayers.get(m.id);if(pl){if(netRoster().length<=2){cpuCharIndex=pl.char;netUpdateOppLabel()}oppSay(pl.char,m.chain,m.chain===m.total,m.total)}return}
+ if(m.t==='chain'){const pl=netPlayers.get(m.id);if(pl){oppChainUntil=performance.now()+Math.max(0,(m.total-m.chain))*650+700;if(netRoster().length<=2){cpuCharIndex=pl.char;netUpdateOppLabel()}oppSay(pl.char,m.chain,m.chain===m.total,m.total)}return}
  if(m.t==='skill'){const pl=netPlayers.get(m.id);if(pl&&netRoster().length<=2){cpuCharIndex=pl.char;netUpdateOppLabel()}applyNetSkill(m);return}
  if(m.t==='lose'){const pl=netPlayers.get(m.id);if(pl&&pl.alive){pl.alive=false;netCheckEnd();drawMulti()}return}
  if(m.t==='rematch'){return} // 再戦/キャラ選択戻りはホストが決める
@@ -3152,7 +3164,7 @@ window.__funi={get state(){return state},get screen(){return titleScreen},get fl
  move,rotate,hardDrop,distribute:(from,n)=>distributeOjama(from,n),opponents:(s,i)=>opponentsOf(s,i),
  setChar:i=>{charIndex=i;document.querySelectorAll('#charSelect button').forEach((b,j)=>b.classList.toggle('selected',j===i));$('chara').src=CHARACTERS[i].img||CHAR_PLACEHOLDER;loadCharAsset(i);$('charaName').textContent=CHARACTERS[i].name;updateSkillInfo();updateSkillUI()},
  setCpuChar:i=>{cpuCharIndex=i;netUpdateOppLabel()},
- cpuTurn:()=>cpuTurn(),extraTick:()=>extraCpuTick(),gameOver:()=>gameOver(),cpuLose:()=>cpuLose(),
+ cpuTurn:()=>cpuTurn(),extraTick:()=>extraCpuTick(),oppChain:()=>opponentChainActive(),setOppChain:ms=>{oppChainUntil=performance.now()+ms},gameOver:()=>gameOver(),cpuLose:()=>cpuLose(),
  score:()=>score,version:()=>GAME_VERSION,techName:(i,c)=>pickTechName(i,c),techCount:()=>TECH_NAMES.flat(2).length,margin:()=>({level:marginLevel,divisor:ojamaDivisor(),bar:$('ojamaBar').textContent,time:$('time').textContent}),debuff:()=>({bar:$('debuffBar').textContent,fxClass:$('debuffFx').className}),lock:()=>piece?{groundAt:piece.groundAt,lowY:piece.lowY,lockAt}:null,guide:()=>guide?{x:guide.x,rot:guide.rot,chain:guide.chain}:null,maxChain:()=>maxChain};
 
 reset();state='title';resize();requestAnimationFrame(loop);setInterval(drawCpu,400);startIdlePreload();

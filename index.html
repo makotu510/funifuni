@@ -1891,7 +1891,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.14.1';
+const GAME_VERSION='1.14.2';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -2423,7 +2423,7 @@ cv.addEventListener('pointerup',e=>{
 cv.addEventListener('pointercancel',()=>{touch=null;soft=false});
 
 $('guideBtn').onclick=()=>{guideOn=!guideOn;$('guideBtn').textContent='ガイド：'+(guideOn?'ON':'OFF');computeGuide();draw()};
-$('cpuBtn').onclick=()=>{storyActive=false;netLeave();teamMode=false;updateTeamBadge();ruleMode='normal';updateSkillUI();matchEpoch++;cpuBusy=false;clearInterval(cpuTimer);clearInterval(extraTimer);extraCpus=[];cpuTotalPlayers=2;$('multiBox').classList.add('hidden');cpuOn=false;resetMargin(false);$('cpuBox').classList.add('hidden');state='title';$('title').style.display='flex';showScreen('title')};
+$('cpuBtn').onclick=()=>{storyActive=false;$('msg').style.display='none';const _rf=$('resultFx');if(_rf){clearTimeout(_rf._hideTimer);_rf.style.display='none'}netLeave();teamMode=false;updateTeamBadge();ruleMode='normal';updateSkillUI();matchEpoch++;cpuBusy=false;clearInterval(cpuTimer);clearInterval(extraTimer);extraCpus=[];cpuTotalPlayers=2;$('multiBox').classList.add('hidden');cpuOn=false;resetMargin(false);$('cpuBox').classList.add('hidden');state='title';$('title').style.display='flex';showScreen('title')};
 // Build character select from CHARACTERS so all 10 appear.
 (function(){const box=$('charSelect');box.innerHTML='';CHARACTERS.forEach((c,i)=>{const b=document.createElement('button');b.dataset.char=i;if(i===charIndex)b.classList.add('selected');b.innerHTML='<span class="others"></span><img class="'+(c.img?'':'charLoading')+'" src="'+(c.img||CHAR_PLACEHOLDER)+'" alt="'+c.name+'">'+c.name+(c.desc?'<br><small>'+c.desc+'</small>':'');box.appendChild(b)})})();
 document.querySelectorAll('#charSelect button').forEach(btn=>btn.onclick=()=>{

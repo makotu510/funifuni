@@ -499,6 +499,12 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
  #side label select{flex:1;min-width:0;font-size:11px;padding:2px}
 }
 @media(min-width:601px) and (max-height:760px){body>small{display:none}}
+/* === 遅延読み込み: プレースホルダと読み込み中表示 === */
+#charSelect img.charLoading,#chara.charLoading,#cpuChara.charLoading{background:linear-gradient(160deg,#5e4b8b,#2b2144)}
+#charSelect img.charLoading{animation:charLoadingPulse 1s ease-in-out infinite alternate}
+@keyframes charLoadingPulse{from{opacity:.45}to{opacity:.9}}
+#loadOverlay{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#10051fb8;color:#ffe36e;font-size:26px;font-weight:1000;text-shadow:3px 3px 0 #000;text-align:center;padding:20px}
+#loadOverlay.show{display:flex}
 </style>
 </head>
 <body>
@@ -579,31 +585,8 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 <div id="cpuBox" class="hidden"><img id="cpuChara" alt="" style="display:block;width:100%;height:64px;object-fit:cover;object-position:top"><div id="cpuMid"><div id="cpuLabel">CPU</div><canvas id="cpuCv"></canvas><div id="cpuInfo"></div><div id="cpuSpeech"></div></div></div><div id="multiBox" class="hidden"></div>
 </div>
 <small>左右ドラッグ：移動 / タップ：回転 / 下ドラッグ：速落下 / 下フリック：一気に落とす<br>キーボード：←→移動 / ↓落下 / Z・X回転 / Space一気に落とす / Cスキル発動</small>
-<script src="assets/lulu.js"></script>
-<script src="assets/aoi.js"></script>
-<script src="assets/hikari.js"></script>
-<script src="assets/yuki.js"></script>
-<script src="assets/kaede.js"></script>
-<script src="assets/rin.js"></script>
-<script src="assets/mochi.js"></script>
-<script src="assets/mike.js"></script>
-<script src="assets/piko.js"></script>
-<script src="assets/marin.js"></script>
-<script src="assets/noa.js"></script>
-<script src="assets/viola.js"></script>
-<script src="assets/kaguya.js"></script>
-<script src="assets/mimi.js"></script>
-<script src="assets/celine.js"></script>
-<script src="assets/mel.js"></script>
-<script src="assets/elna.js"></script>
-<script src="assets/regina.js"></script>
-<script src="assets/miranda.js"></script>
-<script src="assets/ouji.js"></script>
-<script src="assets/shitsuji.js"></script>
-<script src="assets/kishi.js"></script>
-<script src="assets/mahou.js"></script>
-<script src="assets/kaizoku.js"></script>
 <script src="assets/misc.js"></script>
+<script src="assets/lulu.js"></script>
 <script>
 'use strict';
 const COLS=6,ROWS=12,HIDDEN=2,TOTAL=ROWS+HIDDEN;
@@ -681,6 +664,91 @@ const CHARACTERS=[{"name": "ルル", "slug": "lulu", "desc": "明るい星魔法
 for(const ch of CHARACTERS){const a=(window.__FUNI_ASSETS||{})[ch.slug]||{};ch.img=a.img||'';ch.atk=a.atk||a.img||'';ch.pose3=a.pose3||a.img||''}
 const VOICE_CLIPS=CHARACTERS.map(ch=>((window.__FUNI_ASSETS||{})[ch.slug]||{}).voices||[]);
 if(window.__FUNI_MISC){const lg=document.getElementById('titleLogo');if(lg)lg.src=window.__FUNI_MISC.logo;const ci=document.getElementById('chara');if(ci&&CHARACTERS[0])ci.src=CHARACTERS[0].img}
+// ---- キャラアセット遅延読み込み ----
+// 初期読み込みは misc.js(ロゴ) + lulu.js だけ。残り23体はアイドル時に
+// 1体ずつ裏で先読みし、キャラ選択では少し並行して順次表示する。
+// 対戦開始時は参加キャラ全員の読み込み完了を待つ(ensureCharAssets)。
+const CHAR_PLACEHOLDER='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2284%22 height=%22105%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%233a2c52%22/%3E%3Ctext x=%2250%25%22 y=%2256%25%22 font-size=%2230%22 text-anchor=%22middle%22 fill=%22%23ffe36e%22%3E%E2%80%A6%3C/text%3E%3C/svg%3E';
+const assetState=CHARACTERS.map(ch=>ch.img?'loaded':'idle'); // idle|loading|loaded|error
+const assetPromises={};
+let assetHold=false; // 対戦開始待ちの間、先読みの新規開始を止めて参加キャラを優先
+function applyCharAsset(i){
+ const ch=CHARACTERS[i],a=(window.__FUNI_ASSETS||{})[ch.slug];
+ if(!ch||!a||!a.img)return false;
+ ch.img=a.img;ch.atk=a.atk||a.img;ch.pose3=a.pose3||a.atk||a.img;
+ VOICE_CLIPS[i]=a.voices||[];
+ delete charImgCache[i];
+ for(const k of Object.keys(boardBgCache))if(k.startsWith(i+'_'))delete boardBgCache[k];
+ const btn=document.querySelector('#charSelect button[data-char="'+i+'"] img');
+ if(btn){btn.src=ch.img;btn.classList.remove('charLoading')}
+ if(charIndex===i){const ci=$('chara');ci.src=ch.img;ci.classList.remove('charLoading')}
+ const cpuPreview=(charIndex+1)%CHARACTERS.length;
+ if((state==='title'&&cpuPreview===i)||(state&&state!=='title'&&cpuCharIndex===i)){
+  const cc=$('cpuChara');cc.src=ch.img;cc.alt=ch.name;cc.classList.remove('charLoading');
+ }
+ return true;
+}
+function loadCharAsset(i){
+ if(!CHARACTERS[i])return Promise.resolve(false);
+ if(assetState[i]==='loaded')return Promise.resolve(true);
+ if(assetPromises[i])return assetPromises[i];
+ assetState[i]='loading';
+ assetPromises[i]=new Promise(resolve=>{
+  const sc=document.createElement('script');
+  sc.src='assets/'+CHARACTERS[i].slug+'.js';sc.async=true;
+  sc.onload=()=>{const ok=applyCharAsset(i);assetState[i]=ok?'loaded':'error';if(!ok)delete assetPromises[i];resolve(ok)};
+  sc.onerror=()=>{assetState[i]='error';delete assetPromises[i];sc.remove();resolve(false)};
+  document.head.appendChild(sc);
+ });
+ return assetPromises[i];
+}
+function preloadAssets(indices,concurrency=1,gapMs=0){
+ const queue=[...new Set(indices)].filter(i=>CHARACTERS[i]&&assetState[i]!=='loaded');
+ let idx=0;
+ const worker=async()=>{while(idx<queue.length){while(assetHold&&assetState[queue[idx]]!=='loading')await new Promise(r=>setTimeout(r,200));if(idx>=queue.length)break;const i=queue[idx++];await loadCharAsset(i);if(gapMs&&idx<queue.length)await new Promise(r=>setTimeout(r,gapMs))}};
+ return Promise.all(Array.from({length:Math.min(concurrency,queue.length)},worker));
+}
+let loadOverlayEl=null;
+function setLoadOverlay(text){
+ if(!loadOverlayEl){loadOverlayEl=document.createElement('div');loadOverlayEl.id='loadOverlay';document.body.appendChild(loadOverlayEl)}
+ loadOverlayEl.textContent=text||'';
+ loadOverlayEl.classList.toggle('show',!!text);
+}
+async function ensureCharAssets(indices){
+ const uniq=[...new Set(indices)].filter(i=>CHARACTERS[i]);
+ let need=uniq.filter(i=>assetState[i]!=='loaded');
+ if(!need.length)return true;
+ let done=0;const total=need.length;
+ assetHold=true;
+ setLoadOverlay('よみこみ中… 0/'+total);
+ try{
+  await Promise.all(need.map(i=>loadCharAsset(i).then(()=>{done++;setLoadOverlay('よみこみ中… '+done+'/'+total)})));
+  need=uniq.filter(i=>assetState[i]!=='loaded');
+  if(need.length){ // 失敗分は1回だけ再試行
+   done=total-need.length;setLoadOverlay('よみこみ中… '+done+'/'+total);
+   await Promise.all(need.map(i=>loadCharAsset(i).then(()=>{done++;setLoadOverlay('よみこみ中… '+done+'/'+total)})));
+  }
+  return uniq.every(i=>assetState[i]==='loaded');
+ }finally{assetHold=false;setLoadOverlay('')}
+}
+let idlePreloadStarted=false;
+function startIdlePreload(){
+ if(idlePreloadStarted)return;idlePreloadStarted=true;
+ const queue=CHARACTERS.map((c,i)=>i).filter(i=>assetState[i]!=='loaded');
+ let idx=0;
+ const step=()=>{
+  while(idx<queue.length&&assetState[queue[idx]]==='loaded')idx++;
+  if(idx>=queue.length)return;
+  if(assetHold){setTimeout(step,500);return}
+  if(typeof onlineOn!=='undefined'&&onlineOn&&state==='play'){setTimeout(step,2000);return} // オンライン対戦中は帯域を譲る
+  const i=queue[idx++];
+  loadCharAsset(i).then(()=>{
+   setTimeout(()=>{if(window.requestIdleCallback)requestIdleCallback(step,{timeout:2000});else step()},350);
+  });
+ };
+ setTimeout(()=>{if(window.requestIdleCallback)requestIdleCallback(step,{timeout:3000});else step()},1200);
+}
+window.__funiAssets={state:()=>assetState.slice(),loadedCount:()=>assetState.filter(x=>x==='loaded').length,load:i=>loadCharAsset(i),ensure:ensureCharAssets};
 let charIndex=0;let cpuCharIndex=1;
 let playerVoiceAudio=null,cpuVoiceAudio=null;
 const CHAIN_LINES=['','いくよ！','まだまだ！','いい感じ！','止まらないよ！','すごい、すごい！','大連鎖だよ〜！','もう止められない！','伝説の連鎖！'];
@@ -792,7 +860,7 @@ function renderCutin(side,ch,chain,useSkill,label,tech){try{
 }catch(e){console.warn('cutin skipped',e)}}
 function showCancel(){try{const el=ensureFx('cancelFx','<span>相殺！</span>');el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){console.warn('cancelFx skipped',e)}}
 const WIN_LINES=['やったー！星の魔法、大成功！','計算通り。私の勝ちよ。','ぷにぷに大勝利だよ！','雪の祝福は私にあったわ。','ふふん、忍びの勝ちだね。','証明完了。私の理論が正しかった。','もちもち大勝利なの！','にゃはは！あたしの勝ちにゃ！','ショウリ、キマシタ。ピコピコ！','よーし！大漁、大勝利だ！','ふふん、あたしの勝ちよ！ざまぁないわね！','うふふ、夜は私のものよ。','あらあら、お月様も笑ってるわ。','ご奉仕完了です、ご主人様♪','おほほ！格の違いが分かったかしら？','ふふ、注射の時間は終わりよ。','やったのだ！森カフェ大繁盛なのだ！','大勝利よ！全軍、敬礼！','やったー！大勝利！あたし最強じゃん！',"やった！ぼくの勝ちだよ！","お見事でした。私の勝ちでございます。","勝ったぞ！ふにふには守り抜いた！","星の導き通り、ぼくの勝ちだよ。","がはは！俺の勝ちだぜ！"];
-function playResultVoice(idx){try{const a=new Audio(VOICE_CLIPS[idx][11]||VOICE_CLIPS[idx][10]);a.volume=voiceVol();(a.play()||Promise.resolve()).catch(()=>{})}catch(e){}}
+function playResultVoice(idx){const clip=(VOICE_CLIPS[idx]||[])[11]||(VOICE_CLIPS[idx]||[])[10];if(!clip){loadCharAsset(idx);return}try{const a=new Audio(clip);a.volume=voiceVol();(a.play()||Promise.resolve()).catch(()=>{})}catch(e){}}
 function showResult(win){try{
  const el=ensureFx('resultFx','<img class="main" alt=""><img class="sub" alt=""><div class="big"></div><div class="line"></div>');
  const main=el.querySelector('img.main'),sub=el.querySelector('img.sub'),big=el.querySelector('.big'),line=el.querySelector('.line');
@@ -1763,7 +1831,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.10.0';
+const GAME_VERSION='1.10.1';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1972,12 +2040,14 @@ function cpuAliveTeams(){const s=new Set();if(playerAlive)s.add(playerTeam);if(m
 // ---- Offline multi-CPU battle royale (player + up to 5 CPUs) ----
 let extraCpus=[],extraTimer=null,mainCpuAlive=true,playerAlive=true,cpuTotalPlayers=2;
 function cpuAliveCount(){return (playerAlive?1:0)+(mainCpuAlive?1:0)+extraCpus.filter(c=>c.alive).length}
-function setupExtraCpus(total){
+function pickCpuChars(total,exclude){const used=new Set(exclude||[charIndex]);const arr=[];while(arr.length<total-1){const ci=Math.floor(Math.random()*CHARACTERS.length);if(!used.has(ci)){used.add(ci);arr.push(ci)}}return arr}
+function setupExtraCpus(total,preset){
  cpuTotalPlayers=total;mainCpuAlive=true;playerAlive=true;
  extraCpus=[];clearInterval(extraTimer);
  const used=new Set([charIndex,cpuCharIndex]);
  for(let i=2;i<total;i++){
-  let ci;do{ci=Math.floor(Math.random()*CHARACTERS.length)}while(used.has(ci));used.add(ci);
+  let ci=preset?preset[i-1]:null;
+  if(ci==null){do{ci=Math.floor(Math.random()*CHARACTERS.length)}while(used.has(ci));used.add(ci)}
   extraCpus.push({char:ci,team:cpuTeamAssign[i],board:Array.from({length:TOTAL},()=>Array(COLS).fill(-1)),queue:[newPair(),newPair(),newPair()],alive:true,pending:0,score:0,crushCd:0,gauge:0,fx:{},boostUntil:0,fireUntil:0,nextAt:0});
  }
  const multi=total>2;
@@ -2090,14 +2160,14 @@ function cpuMultiCheckEnd(){
 }
 window.__cpuMulti={state:()=>({total:cpuTotalPlayers,alive:cpuAliveCount(),playerAlive,mainCpuAlive,teamMode,playerTeam,mainCpuTeam,pendingPlayer,pendingCpu,extras:extraCpus.map(c=>({char:c.char,team:c.team,alive:c.alive,pending:c.pending,score:c.score})),state,msg:$('msg').textContent})};
 window.__team={get teamMode(){return teamMode},assign:()=>cpuTeamAssign.slice(),setAssign:a=>{cpuTeamAssign=a.slice()},setSel:v=>{selTeamMode=!!v},state:()=>({teamMode,selTeamMode,playerTeam,mainCpuTeam,assign:cpuTeamAssign.slice()})};
-function startCpu(){
+function startCpu(preset){
  cpuOn=!cpuOn;
  teamMode=cpuOn?selTeamMode:false;
  playerTeam=cpuTeamAssign[0];mainCpuTeam=cpuTeamAssign[1];
  $('cpuBtn').textContent='タイトルへ';
  $('cpuBox').classList.toggle('hidden',!cpuOn);
  clearInterval(cpuTimer);
- if(cpuOn){do{cpuCharIndex=Math.floor(Math.random()*CHARACTERS.length)}while(cpuCharIndex===charIndex);const ec=CHARACTERS[cpuCharIndex];$('cpuChara').src=ec.img;$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name+(teamMode?('（'+teamLabel(mainCpuTeam)+'・敵）'):'');$('cpuBox').className=teamMode?('team'+(mainCpuTeam===0?'A':'B')):'';$('cpuSpeech').textContent=ec.lines[0];reset();cpuReset();setupExtraCpus(Number(($('cpuCount')||{}).value||2));cpuTimer=setInterval(cpuTurn,CPU_INTERVAL_MS);resetMargin(true);resize()}
+ if(cpuOn){if(preset&&preset[0]!=null)cpuCharIndex=preset[0];else do{cpuCharIndex=Math.floor(Math.random()*CHARACTERS.length)}while(cpuCharIndex===charIndex);const ec=CHARACTERS[cpuCharIndex];$('cpuChara').src=ec.img;$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name+(teamMode?('（'+teamLabel(mainCpuTeam)+'・敵）'):'');$('cpuBox').className=teamMode?('team'+(mainCpuTeam===0?'A':'B')):'';$('cpuSpeech').textContent=ec.lines[0];reset();cpuReset();setupExtraCpus(Number(($('cpuCount')||{}).value||2),preset);cpuTimer=setInterval(cpuTurn,CPU_INTERVAL_MS);resetMargin(true);resize()}
  else resize();
  updateTeamBadge();
 }
@@ -2275,11 +2345,11 @@ cv.addEventListener('pointercancel',()=>{touch=null;soft=false});
 $('guideBtn').onclick=()=>{guideOn=!guideOn;$('guideBtn').textContent='ガイド：'+(guideOn?'ON':'OFF');computeGuide();draw()};
 $('cpuBtn').onclick=()=>{netLeave();teamMode=false;updateTeamBadge();ruleMode='normal';updateSkillUI();matchEpoch++;cpuBusy=false;clearInterval(cpuTimer);clearInterval(extraTimer);extraCpus=[];cpuTotalPlayers=2;$('multiBox').classList.add('hidden');cpuOn=false;resetMargin(false);$('cpuBox').classList.add('hidden');state='title';$('title').style.display='flex';showScreen('title')};
 // Build character select from CHARACTERS so all 10 appear.
-(function(){const box=$('charSelect');box.innerHTML='';CHARACTERS.forEach((c,i)=>{const b=document.createElement('button');b.dataset.char=i;if(i===charIndex)b.classList.add('selected');b.innerHTML=c.name+(c.desc?'<br><small>'+c.desc+'</small>':'');box.appendChild(b)})})();
+(function(){const box=$('charSelect');box.innerHTML='';CHARACTERS.forEach((c,i)=>{const b=document.createElement('button');b.dataset.char=i;if(i===charIndex)b.classList.add('selected');b.innerHTML='<img class="'+(c.img?'':'charLoading')+'" src="'+(c.img||CHAR_PLACEHOLDER)+'" alt="'+c.name+'">'+c.name+(c.desc?'<br><small>'+c.desc+'</small>':'');box.appendChild(b)})})();
 document.querySelectorAll('#charSelect button').forEach(btn=>btn.onclick=()=>{
  charIndex=Number(btn.dataset.char);
  document.querySelectorAll('#charSelect button').forEach(b=>b.classList.toggle('selected',b===btn));
- document.querySelectorAll('#charSelect button').forEach((b,i)=>{if(!b.querySelector('img')){const im=document.createElement('img');im.src=CHARACTERS[i].img;im.alt=CHARACTERS[i].name;b.prepend(im)}});$('chara').src=CHARACTERS[charIndex].img;const ec=CHARACTERS[(charIndex+1)%CHARACTERS.length];$('cpuChara').src=ec.img;$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name;$('charaName').textContent=CHARACTERS[charIndex].name;
+ const me=CHARACTERS[charIndex];$('chara').src=me.img||CHAR_PLACEHOLDER;$('chara').classList.toggle('charLoading',!me.img);const ec=CHARACTERS[(charIndex+1)%CHARACTERS.length];$('cpuChara').src=ec.img||CHAR_PLACEHOLDER;$('cpuChara').classList.toggle('charLoading',!ec.img);$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name;$('charaName').textContent=me.name;loadCharAsset(charIndex);
  $('speech').textContent=CHARACTERS[charIndex].lines[0];/* constant part sway disabled for performance */
  updateSkillInfo();
  try{padFocusIdx=charIndex;applyPadFocus()}catch(e){}
@@ -2289,7 +2359,7 @@ $('ver').textContent='ver'+GAME_VERSION;
 document.querySelector('#charSelect button.selected').click();
 let selMode='solo',selRule='normal',titleScreen='title',padFocusIdx=0;
 let flowMode='offline';
-function showScreen(name){titleScreen=name;if(name==='char'){updateSkillInfo();renderTeamPanel();renderOnlineLobby();updateCharOkLabel()}document.querySelectorAll('#title .screen').forEach(sc=>sc.classList.toggle('active',sc.dataset.screen===name));padFocusIdx=name==='char'?charIndex:0;applyPadFocus();$('title').scrollTop=0}
+function showScreen(name){titleScreen=name;if(name==='char'){preloadAssets(CHARACTERS.map((c,i)=>i),3);updateSkillInfo();renderTeamPanel();renderOnlineLobby();updateCharOkLabel()}document.querySelectorAll('#title .screen').forEach(sc=>sc.classList.toggle('active',sc.dataset.screen===name));padFocusIdx=name==='char'?charIndex:0;applyPadFocus();$('title').scrollTop=0}
 function focusables(){const sc=document.querySelector('#title .screen.active');return sc?[...sc.querySelectorAll('button,select')].filter(el=>el.offsetParent!==null&&!el.classList.contains('hidden')):[]}
 function applyPadFocus(){document.querySelectorAll('#title .padFocus').forEach(el=>el.classList.remove('padFocus'));const f=focusables();if(f.length){padFocusIdx=Math.max(0,Math.min(padFocusIdx,f.length-1));f[padFocusIdx].classList.add('padFocus')}}
 function padMove(d){const f=focusables();if(!f.length)return;const cur=f[padFocusIdx];if(cur&&cur.tagName==='SELECT'&&(d===-1||d===1)){cur.selectedIndex=Math.max(0,Math.min(cur.options.length-1,cur.selectedIndex+d));return}padFocusIdx=(padFocusIdx+d+f.length)%f.length;applyPadFocus()}
@@ -2339,6 +2409,7 @@ function renderOnlineLobby(){
  if(flowMode!=='online'||!onlineOn){panel.classList.add('hidden');panel.innerHTML='';return}
  panel.classList.remove('hidden');
  const list=[...netPlayers.values()].filter(p=>!p.gone);
+ preloadAssets(list.map(p=>p.char),2);
  let html='<div class="tpTitle">オンライン部屋</div>'
   +'<div>部屋コード <span id="lobbyCode">'+(netCodeStr||'----')+'</span></div>'
   +'<div>参加者 '+list.length+'/'+NET_MAX+'人</div>';
@@ -2374,20 +2445,28 @@ document.querySelectorAll('#title .backBtn[data-back]').forEach(b=>b.onclick=()=
 document.querySelectorAll('#title button[data-mode]').forEach(btn=>btn.onclick=()=>{ensureAudio();selMode=btn.dataset.mode;showScreen('rule')});
 document.querySelectorAll('#title button[data-rule]').forEach(btn=>btn.onclick=()=>{ensureAudio();selRule=btn.dataset.rule;document.querySelectorAll('#title button[data-rule]').forEach(b=>b.classList.toggle('sel',b===btn));updateSkillInfo();showScreen('char')});
 $('charBackBtn').onclick=()=>{ensureAudio();if(flowMode==='online'){netLeave();showScreen('title')}else showScreen('rule')};
-$('charOkBtn').onclick=()=>{ensureAudio();
+let startInProgress=false;
+$('charOkBtn').onclick=async()=>{ensureAudio();
  if(flowMode==='online'){
   if(!onlineOn)return;
+  loadCharAsset(charIndex);
   myReady=!myReady;
   const me=netPlayers.get(netId);if(me){me.ready=myReady;me.char=charIndex;me.team=myTeam}
   netSendUpdate();updateCharOkLabel();renderOnlineLobby();return;
  }
  const mode=selMode;
  if(mode!=='solo'&&selTeamMode&&!teamValidOffline()){renderTeamPanel();return}
- netLeave();$('title').style.display='none';
- ruleMode=(mode==='solo')?'normal':selRule;
- if(mode==='solo'){teamMode=false;updateTeamBadge();cpuOn=false;pendingPlayer=0;pendingCpu=0;clearInterval(cpuTimer);clearInterval(extraTimer);extraCpus=[];cpuTotalPlayers=2;$('multiBox').classList.add('hidden');resetMargin(false);$('cpuBox').classList.add('hidden');$('cpuBtn').textContent='タイトルへ';reset();resize()}
- else{cpuLevel=Number(mode.slice(3));cpuOn=false;pendingPlayer=0;pendingCpu=0;startCpu()}
- updateSkillUI();
+ if(startInProgress)return;startInProgress=true;
+ try{
+  let preset=null;
+  if(mode==='solo'){await ensureCharAssets([charIndex])}
+  else{preset=pickCpuChars(Number(($('cpuCount')||{}).value||2));await ensureCharAssets([charIndex,...preset])}
+  netLeave();$('title').style.display='none';
+  ruleMode=(mode==='solo')?'normal':selRule;
+  if(mode==='solo'){teamMode=false;updateTeamBadge();cpuOn=false;pendingPlayer=0;pendingCpu=0;clearInterval(cpuTimer);clearInterval(extraTimer);extraCpus=[];cpuTotalPlayers=2;$('multiBox').classList.add('hidden');resetMargin(false);$('cpuBox').classList.add('hidden');$('cpuBtn').textContent='タイトルへ';reset();resize()}
+  else{cpuLevel=Number(mode.slice(3));cpuOn=false;pendingPlayer=0;pendingCpu=0;startCpu(preset)}
+  updateSkillUI();
+ }finally{startInProgress=false}
 };
 $('skillBtn').onclick=()=>{ensureAudio();usePlayerSkill()};
 // ---- 音量設定 ----
@@ -2397,7 +2476,7 @@ $('skillBtn').onclick=()=>{ensureAudio();usePlayerSkill()};
  for(const[id,key]of rows){const el=$(id);if(!el)continue;
   el.addEventListener('input',()=>{volSettings[key]=Number(el.value)/100;saveVolumes();ensureAudio();applyVolumes();sync();
    if(key==='sfx'||key==='master')sfx('pop',3);
-   if(key==='voice'){try{if(playerVoiceAudio)playerVoiceAudio.pause();playerVoiceAudio=new Audio(VOICE_CLIPS[charIndex][0]);playerVoiceAudio.volume=voiceVol();(playerVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}}});}
+   if(key==='voice'){const playClip=()=>{try{if(playerVoiceAudio)playerVoiceAudio.pause();playerVoiceAudio=new Audio(VOICE_CLIPS[charIndex][0]);playerVoiceAudio.volume=voiceVol();(playerVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}};if((VOICE_CLIPS[charIndex]||[])[0])playClip();else loadCharAsset(charIndex).then(playClip)}});}
  sync();
  $('settingsBtn').onclick=()=>{ensureAudio();sync();showScreen('settings')};
 })();
@@ -2447,7 +2526,19 @@ function pollGamepad(){
 }
 requestAnimationFrame(pollGamepad);setInterval(()=>{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);if(gp&&!$('padStatus').textContent)$('padStatus').textContent='🎮 '+gp.id.slice(0,40)+' 接続中'},1000);addEventListener('pointerdown',()=>window.focus());
 
-function restartMatch(){pendingPlayer=0;pendingCpu=0;const rf=$('resultFx');if(rf)rf.style.display='none';reset();if(cpuOn&&!onlineOn){cpuReset();setupExtraCpus(cpuTotalPlayers);clearInterval(cpuTimer);cpuTimer=setInterval(cpuTurn,CPU_INTERVAL_MS);resetMargin(true)}else resetMargin(false);updateOjamaBar(true);updateTeamBadge()}
+let restartInProgress=false;
+async function restartMatch(){
+ if(restartInProgress)return;restartInProgress=true;
+ try{
+  let preset=null;
+  if(cpuOn&&!onlineOn){preset=[cpuCharIndex,...pickCpuChars(cpuTotalPlayers,[charIndex,cpuCharIndex]).slice(1)];await ensureCharAssets([charIndex,...preset])}
+  else await ensureCharAssets([charIndex]);
+  pendingPlayer=0;pendingCpu=0;const rf=$('resultFx');if(rf)rf.style.display='none';reset();
+  if(cpuOn&&!onlineOn){cpuReset();setupExtraCpus(cpuTotalPlayers,preset);clearInterval(cpuTimer);cpuTimer=setInterval(cpuTurn,CPU_INTERVAL_MS);resetMargin(true)}
+  else resetMargin(false);
+  updateOjamaBar(true);updateTeamBadge();
+ }finally{restartInProgress=false}
+}
 $('colors').onchange=()=>{if(!onlineOn&&!cpuOn)restartMatch()}; // 対戦中は再戦から反映
 
 // ---- Online versus (up to 6 players, battle royale): MQTT over WebSocket
@@ -2456,7 +2547,7 @@ $('colors').onchange=()=>{if(!onlineOn&&!cpuOn)restartMatch()}; // 対戦中は�
 // Host manages the roster and starts the match. Last player standing wins;
 // ojama is split evenly among alive opponents. cpuOn/cpuBoard/cpuCharIndex
 // are reused for the 2-player display and cut-ins.
-let netWs=null,netIsHost=false,netStarted=false,netOver=false,netCodeStr='',netRoomId='',netLockedRoom='';
+let netWs=null,netIsHost=false,netStarted=false,netStartEpoch=0,netOver=false,netCodeStr='',netRoomId='',netLockedRoom='';
 let netId='',netHostId='',netPlayers=new Map();
 let netTeamMode=false,netPhase='lobby',myTeam=0,myReady=false,netLobbyNote='',netLastWin=false,netLastWinner=null,netTeamTouched=false;
 let netTimers=[],netRxBuf=new Uint8Array(0),netSpectating=false;
@@ -2483,7 +2574,7 @@ function netCleanup(){
  if(netWs){try{netWs.onclose=null;netWs.close()}catch(e){}netWs=null}
  netStarted=false;netRxBuf=new Uint8Array(0);
 }
-function netLeave(){const was=onlineOn||netWs;if(was&&netWs)netSend({t:'bye'});onlineOn=false;netPlayers.clear();netSpectating=false;netStarted=false;netOver=false;netPhase='lobby';myReady=false;netLobbyNote='';if(was)netCleanup();$('multiBox').classList.add('hidden');$('startBtn').style.display='none';$('startBtn').classList.add('hidden');netRoomId='';netLockedRoom='';$('playerList').textContent='';$('speed').disabled=false;$('colors').disabled=false;const lb=$('onlineLobby');if(lb){lb.classList.add('hidden');lb.innerHTML=''}const tp=$('teamPanel');if(tp&&flowMode==='online'){tp.classList.add('hidden');tp.innerHTML=''}}
+function netLeave(){netStartEpoch++;const was=onlineOn||netWs;if(was&&netWs)netSend({t:'bye'});onlineOn=false;netPlayers.clear();netSpectating=false;netStarted=false;netOver=false;netPhase='lobby';myReady=false;netLobbyNote='';if(was)netCleanup();$('multiBox').classList.add('hidden');$('startBtn').style.display='none';$('startBtn').classList.add('hidden');netRoomId='';netLockedRoom='';$('playerList').textContent='';$('speed').disabled=false;$('colors').disabled=false;const lb=$('onlineLobby');if(lb){lb.classList.add('hidden');lb.innerHTML=''}const tp=$('teamPanel');if(tp&&flowMode==='online'){tp.classList.add('hidden');tp.innerHTML=''}}
 function netAliveList(){return [...netPlayers.values()].filter(p=>p.alive&&!p.gone)}
 function netAliveOpponents(){return netAliveList().filter(p=>p.id!==netId).length}
 function netRoster(){return [...netPlayers.values()].filter(p=>!p.gone).map(p=>({id:p.id,char:p.char,team:p.team||0,ready:!!p.ready}))}
@@ -2509,7 +2600,7 @@ function netSetRoster(players,host){
  for(const p of netPlayers.values())if(!seen.has(p.id)&&p.id!==netId)p.gone=true;
  netUpdateLobby();
 }
-function netUpdateOppLabel(){const ec=CHARACTERS[cpuCharIndex];if(!ec)return;$('cpuChara').src=ec.img;$('cpuChara').alt=ec.name;$('cpuLabel').textContent='相手 '+ec.name+(teamMode?('（'+teamLabel(1-playerTeam)+'・敵）'):'');$('cpuSpeech').textContent=ec.lines[0]}
+function netUpdateOppLabel(){const ec=CHARACTERS[cpuCharIndex];if(!ec)return;$('cpuChara').src=ec.img||CHAR_PLACEHOLDER;$('cpuChara').classList.toggle('charLoading',!ec.img);if(!ec.img)loadCharAsset(cpuCharIndex);$('cpuChara').alt=ec.name;$('cpuLabel').textContent='相手 '+ec.name+(teamMode?('（'+teamLabel(1-playerTeam)+'・敵）'):'');$('cpuSpeech').textContent=ec.lines[0]}
 function netConnect(brokerIdx){
  netStatus('接続してる…');
  let ws;
@@ -2667,7 +2758,10 @@ function netOnData(m){
  if(m.t==='lose'){const pl=netPlayers.get(m.id);if(pl&&pl.alive){pl.alive=false;netCheckEnd();drawMulti()}return}
  if(m.t==='rematch'){return} // 再戦/キャラ選択戻りはホストが決める
 }
-function netStartMatch(){
+async function netStartMatch(){
+ const epoch=++netStartEpoch;
+ await ensureCharAssets([...netPlayers.values()].filter(p=>!p.gone).map(p=>p.char));
+ if(epoch!==netStartEpoch||!onlineOn)return; // 読み込み中に退出/切断したら開始しない
  netStarted=true;netOver=false;netSpectating=false;netPhase='playing';netLobbyNote='';myReady=false;
  ruleMode=netRule||'normal';teamMode=netTeamMode;playerTeam=myTeam;
  for(const p of netPlayers.values()){p.alive=!p.gone;p.ready=false;p.board=null;p.piece=null;p.score=0;p.gauge=0;p.lastSeen=performance.now()}
@@ -2763,12 +2857,16 @@ function showOnlineResult(win,subText){
  $('onlineTitleBtn').onclick=()=>$('cpuBtn').click();
 }
 function netRematchNote(t){const el=$('rematchNote');if(el)el.textContent=t}
-function hostStartMatch(){
+async function hostStartMatch(){
+ if(!netCanStart()){renderOnlineLobby();return}
+ await ensureCharAssets([...netPlayers.values()].filter(p=>!p.gone).map(p=>p.char));
  if(!netCanStart()){renderOnlineLobby();return}
  netSend({t:'start',host:netId,room:netRoomId,players:netRoster(),colors:$('colors').value,speed:$('speed').value,rule:netRule,teamMode:netTeamMode});
  netStartMatch();
 }
-function hostRematch(){
+async function hostRematch(){
+ if(!netIsHost||netPhase!=='over')return;
+ await ensureCharAssets([...netPlayers.values()].filter(p=>!p.gone).map(p=>p.char));
  if(!netIsHost||netPhase!=='over')return;
  netSend({t:'start',host:netId,room:netRoomId,players:netRoster(),colors:$('colors').value,speed:$('speed').value,rule:netRule,teamMode:netTeamMode});
  netStartMatch();
@@ -2780,6 +2878,7 @@ function hostToChar(){
  netBackToChar(netRoster(),netId);
 }
 function netBackToChar(players,host){
+ netStartEpoch++;
  netStarted=false;netOver=false;netPhase='lobby';netSpectating=false;myReady=false;netLobbyNote='';
  teamMode=false;updateTeamBadge();
  cpuOn=false;clearInterval(cpuTimer);clearInterval(extraTimer);resetMargin(false);
@@ -2839,12 +2938,12 @@ window.__funi={get state(){return state},get screen(){return titleScreen},get fl
  cpuFx:()=>({freeze:fxActive(cpuFx.freeze),reverse:fxActive(cpuFx.reverse),giant:fxActive(cpuFx.giant),dark:fxActive(cpuFx.dark),fast:fxActive(cpuFx.fast),slow:fxActive(cpuFx.slow)}),
  stopTimers:()=>{clearInterval(cpuTimer);clearInterval(extraTimer)},
  move,rotate,hardDrop,distribute:(from,n)=>distributeOjama(from,n),opponents:(s,i)=>opponentsOf(s,i),
- setChar:i=>{charIndex=i;document.querySelectorAll('#charSelect button').forEach((b,j)=>b.classList.toggle('selected',j===i));$('chara').src=CHARACTERS[i].img;$('charaName').textContent=CHARACTERS[i].name;updateSkillInfo();updateSkillUI()},
+ setChar:i=>{charIndex=i;document.querySelectorAll('#charSelect button').forEach((b,j)=>b.classList.toggle('selected',j===i));$('chara').src=CHARACTERS[i].img||CHAR_PLACEHOLDER;loadCharAsset(i);$('charaName').textContent=CHARACTERS[i].name;updateSkillInfo();updateSkillUI()},
  setCpuChar:i=>{cpuCharIndex=i;netUpdateOppLabel()},
  cpuTurn:()=>cpuTurn(),extraTick:()=>extraCpuTick(),gameOver:()=>gameOver(),cpuLose:()=>cpuLose(),
  score:()=>score,version:()=>GAME_VERSION,techName:(i,c)=>pickTechName(i,c),techCount:()=>TECH_NAMES.flat(2).length,margin:()=>({level:marginLevel,divisor:ojamaDivisor(),bar:$('ojamaBar').textContent,time:$('time').textContent}),debuff:()=>({bar:$('debuffBar').textContent,fxClass:$('debuffFx').className}),lock:()=>piece?{groundAt:piece.groundAt,lowY:piece.lowY,lockAt}:null,guide:()=>guide?{x:guide.x,rot:guide.rot,chain:guide.chain}:null,maxChain:()=>maxChain};
 
-reset();state='title';resize();requestAnimationFrame(loop);setInterval(drawCpu,400);
+reset();state='title';resize();requestAnimationFrame(loop);setInterval(drawCpu,400);startIdlePreload();
 </script>
 </body>
 </html>

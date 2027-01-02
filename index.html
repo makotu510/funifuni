@@ -621,7 +621,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
  </div>
 <div id="cpuBox" class="hidden"><img id="cpuChara" alt="" style="display:block;width:100%;height:64px;object-fit:cover;object-position:top"><div id="cpuMid"><div id="cpuLabel">CPU</div><canvas id="cpuCv"></canvas><div id="cpuInfo"></div><div id="cpuSpeech"></div></div></div><div id="multiBox" class="hidden"></div>
 </div>
-<small>左右ドラッグ：移動 / タップ：回転 / 下ドラッグ：速落下 / 下フリック：一気に落とす<br>キーボード：←→移動 / ↓落下 / Z・X回転 / Space一気に落とす / Cスキル発動</small>
+<small>左右ドラッグ：移動 / タップ：回転 / 下ドラッグ：速落下<br>キーボード：←→移動 / ↓落下 / Z・X回転 / Cスキル発動</small>
 <script src="assets/misc.js"></script>
 <script src="assets/lulu.js"></script>
 <script>
@@ -1789,11 +1789,7 @@ function stepDown(manual=false){
  else if(!lockAt)lockAt=performance.now();
  draw();updateSide();
 }
-function hardDrop(){
- if(state!=='play'||fxActive(fxUntil.freeze))return;
- let n=0;while(canFall()){piece.y++;n++}
- score+=n*2;lockPiece();
-}
+// クイックドロップ（ハードドロップ）は全操作系でなし。落下はソフトドロップのみ。
 async function lockPiece(){
  if(state!=='play')return;
  state='resolve';guide=null;const epoch=matchEpoch;
@@ -1812,6 +1808,7 @@ async function lockPiece(){
    while(cpuOn&&pendingPlayer>0&&opponentChainActive()){await sleep(100);if(epoch!==matchEpoch)return}}
  }finally{waitingOjamaDrop=false}
  if(cpuOn&&pendingPlayer>0){const before=pendingPlayer,remain=await animateOjama(before,epoch);pendingPlayer=Math.max(0,pendingPlayer-(before-remain));if(epoch!==matchEpoch)return;draw();await sleep(120)}
+ if(state==='over')return;
  if(board[HIDDEN-1][2]!==-1||board[HIDDEN][2]!==-1){gameOver();return}
  state='play';spawn();draw();
 }
@@ -1883,7 +1880,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.13.2';
+const GAME_VERSION='1.13.3';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -2080,7 +2077,16 @@ function cpuLose(){
  state='over';
  showOfflineResult(true,'CPUを倒した！');showResult(true);
 }
+function stopOfflineMatch(){
+ // 勝敗確定後は対戦を確実に止める。matchEpochを進めることで、進行中の
+ // lockPiece / cpuTurn / スキル解決などの非同期処理は全て中断される
+ // （勝利後の後会話中に裏でピースが出現・落下して負け演出が出る不具合対策）。
+ state='over';matchEpoch++;piece=null;soft=false;lockAt=0;guide=null;
+ clearInterval(cpuTimer);clearInterval(extraTimer);cpuBusy=false;
+ fallingOjama=[];cpuFallingOjama=[];cpuVisual=null;waitingOjamaDrop=false;
+}
 function showOfflineResult(win,sub,titleText){
+ stopOfflineMatch();
  if(storyActive){showStoryResult(win);return}
  const msg=$('msg');msg.style.flexDirection='column';
  msg.innerHTML=(titleText||(win?'勝ち！':'負け…'))+'<span style="font-size:20px">'+sub+'</span>'
@@ -2157,7 +2163,7 @@ function distributeOjama(from,n){
  updateOjamaBar(true);
 }
 function extraCpuTick(){
- if(!cpuOn||onlineOn||state==='title'||state==='pause')return;
+ if(!cpuOn||onlineOn||state==='title'||state==='pause'||state==='over')return;
  extraCpus.forEach((c,idx)=>{
   if(!c.alive)return;
   extraSkillCheck(c,idx);
@@ -2367,14 +2373,13 @@ function togglePause(){
  else if(state==='pause'){state='play';const pauseDur=marginPauseAt?performance.now()-marginPauseAt:0;if(marginStartedAt&&marginPauseAt)marginStartedAt+=pauseDur;marginPauseAt=0;if(piece&&piece.groundAt)piece.groundAt+=pauseDur;if(lockAt)lockAt+=pauseDur;startedAt=performance.now();lastFall=performance.now();$('msg').style.display='none'}
 }
 addEventListener('keydown',e=>{
- if(['ArrowLeft','ArrowRight','ArrowDown','Space'].includes(e.code))e.preventDefault();
+ if(['ArrowLeft','ArrowRight','ArrowDown'].includes(e.code))e.preventDefault();
  if(e.repeat&&!['ArrowLeft','ArrowRight','ArrowDown'].includes(e.code))return;
  if(e.code==='ArrowLeft')move(-1);
  else if(e.code==='ArrowRight')move(1);
  else if(e.code==='ArrowDown')soft=true;
  else if(e.code==='KeyZ')rotate(-1);
  else if(e.code==='KeyX'||e.code==='ArrowUp')rotate(1);
- else if(e.code==='Space')hardDrop();
  else if(e.code==='KeyP')togglePause();
  else if(e.code==='KeyC')usePlayerSkill();
 });
@@ -2385,10 +2390,10 @@ addEventListener('keyup',e=>{if(e.code==='ArrowDown')soft=false});
 const SOFT_DROP_MS=45; // ms per cell while soft-dropping (all inputs)
 window.__fall={softDropMs:()=>SOFT_DROP_MS};
 // Drag controls: horizontal drag moves cell by cell, tap rotates,
-// downward drag soft-drops, quick downward flick hard-drops.
+// downward drag soft-drops. No hard drop on any input.
 let touch=null;
 cv.addEventListener('pointerdown',e=>{
- ensureAudio();cv.setPointerCapture(e.pointerId);
+ ensureAudio();try{cv.setPointerCapture(e.pointerId)}catch(err){}
  touch={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,t:performance.now(),moved:false};
 });
 cv.addEventListener('pointermove',e=>{
@@ -2401,8 +2406,7 @@ cv.addEventListener('pointerup',e=>{
  if(!touch)return;
  const dx=e.clientX-touch.x,dy=e.clientY-touch.y,dt=performance.now()-touch.t;
  soft=false;
- if(dy>62&&dt<280&&Math.abs(dy)>Math.abs(dx))hardDrop();
- else if(!touch.moved&&dt<320)rotate(1);
+ if(!touch.moved&&dt<320)rotate(1);
  touch=null;
 });
 cv.addEventListener('pointercancel',()=>{touch=null;soft=false});
@@ -2769,7 +2773,7 @@ function pollGamepad(){
     soft=pressed(13)||gp.axes[1]>0.6;
     if(edge(0))rotate(1);       // ×
     if(edge(1))rotate(-1);      // ○
-    if(edge(2)||edge(3))hardDrop(); // □ / △
+    // □ / △: クイックドロップなし（何もしない）
     if(edge(4)||edge(5))usePlayerSkill(); // L1 / R1
    }else soft=false;
   if(edge(9)&&(state==='play'||state==='pause'))togglePause();   // OPTIONS
@@ -3197,7 +3201,7 @@ window.__funi={get state(){return state},get screen(){return titleScreen},get fl
  fx:()=>({reverse:fxActive(fxUntil.reverse),giant:fxActive(fxUntil.giant),freeze:fxActive(fxUntil.freeze),fast:fxActive(fxUntil.fast),dark:fxActive(fxUntil.dark),blind:fxActive(fxUntil.blind),slow:fxActive(fxUntil.slow),fire:fxActive(fxUntil.fire),boost:fxActive(fxUntil.boost)}),
  cpuFx:()=>({freeze:fxActive(cpuFx.freeze),reverse:fxActive(cpuFx.reverse),giant:fxActive(cpuFx.giant),dark:fxActive(cpuFx.dark),fast:fxActive(cpuFx.fast),slow:fxActive(cpuFx.slow)}),
  stopTimers:()=>{clearInterval(cpuTimer);clearInterval(extraTimer)},
- move,rotate,hardDrop,distribute:(from,n)=>distributeOjama(from,n),opponents:(s,i)=>opponentsOf(s,i),
+ move,rotate,distribute:(from,n)=>distributeOjama(from,n),opponents:(s,i)=>opponentsOf(s,i),
  setChar:i=>{charIndex=i;document.querySelectorAll('#charSelect button').forEach((b,j)=>b.classList.toggle('selected',j===i));$('chara').src=CHARACTERS[i].img||CHAR_PLACEHOLDER;loadCharAsset(i);$('charaName').textContent=CHARACTERS[i].name;updateSkillInfo();updateSkillUI()},
  setCpuChar:i=>{cpuCharIndex=i;netUpdateOppLabel()},
  cpuTurn:()=>cpuTurn(),extraTick:()=>extraCpuTick(),oppChain:()=>opponentChainActive(),setOppChain:ms=>{oppChainUntil=performance.now()+ms},gameOver:()=>gameOver(),cpuLose:()=>cpuLose(),

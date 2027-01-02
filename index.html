@@ -1031,23 +1031,18 @@ function gaugeBoostOf(side,idx){
  const c=extraCpus[idx];return c&&fxActive(c.boostUntil||0)?2:1;
 }
 function fireMultOf(side,idx){
+ // 火力は全難易度で平等。難易度差はCPUの思考だけで付ける。
  if(side==='player')return fxActive(fxUntil.fire)?1.5:1;
- const storyMult=(typeof storyEnemyFireMult==='function')?storyEnemyFireMult():1;
- if(side==='cpu')return (fxActive(cpuFx.fire)?1.5:1)*storyMult;
- const c=extraCpus[idx];const enemy=!teamMode||!c||c.team!==playerTeam;
- return (c&&fxActive(c.fireUntil||0)?1.5:1)*(enemy?storyMult:1);
+ if(side==='cpu')return fxActive(cpuFx.fire)?1.5:1;
+ const c=extraCpus[idx];
+ return c&&fxActive(c.fireUntil||0)?1.5:1;
 }
 function skillCharOf(side,idx){return side==='player'?charIndex:side==='cpu'?cpuCharIndex:(extraCpus[idx]?extraCpus[idx].char:0)}
 function skillCostOf(side,idx){const d=SKILL_DEFS[skillCharOf(side,idx)];return d?d.cost:100}
 function skillTypeOf(side,idx){const d=SKILL_DEFS[skillCharOf(side,idx)];return d?d.type:'manual'}
 function gainGauge(side,amt,idx){
  if(!skillOn()||amt<=0)return;
- amt*=gaugeBoostOf(side,idx);
- // ★1ハンデ: 敵CPUのスキルゲージはゆっくり溜まる
- if(side!=='player'&&typeof storyEasyHandicap==='function'&&storyEasyHandicap()){
-  const enemy=side==='cpu'||!teamMode||!extraCpus[idx]||extraCpus[idx].team!==playerTeam;
-  if(enemy)amt*=0.6;
- }
+ amt*=gaugeBoostOf(side,idx); // ゲージ速度も全難易度で平等
  const cap=skillCostOf(side,idx);
  if(side==='player'){const before=skillGauge;skillGauge=Math.min(cap,skillGauge+amt);if(before<cap&&skillGauge>=cap)sfx('skillFull');updateSkillUI()}
  else if(side==='cpu'){cpuGauge=Math.min(cap,cpuGauge+amt)}
@@ -1104,8 +1099,6 @@ function opponentsOf(side,idx){
 }
 function addPendingTo(desc,n){
  if(n<=0)return;
- // ★1ハンデ: スキル由来のおじゃまも半分に
- if(desc==='player'&&typeof storyEasyHandicap==='function'&&storyEasyHandicap())n=Math.max(1,Math.round(n*0.5));
  if(desc==='player'){pendingPlayer=Math.min(180,pendingPlayer+n);sfx('ojamaWarn')}
  else if(desc==='main'){pendingCpu=Math.min(180,pendingCpu+n)}
  else if(extraCpus[desc]){extraCpus[desc].pending=Math.min(180,extraCpus[desc].pending+n)}
@@ -1404,7 +1397,7 @@ function cpuSkillCheck(){
  const danger=boardDanger(cpuBoard).danger;
  const threat=playerThreatChain();
  let p=danger||pendingCpu>=6||threat>=3?0.95:0.55;
- if(cpuLevel===1)p*=0.5;else if(cpuLevel===2)p*=0.8;
+ if(cpuLevel===0)p*=0.25;else if(cpuLevel===1)p*=0.5;else if(cpuLevel===2)p*=0.8;
  if(Math.random()<p)activateSkill('cpu');
 }
 function extraSkillCheck(c,idx){
@@ -1412,7 +1405,7 @@ function extraSkillCheck(c,idx){
  if(skillTypeOf('extra',idx)==='auto'){activateSkill('extra',idx);return}
  const danger=boardDanger(c.board).danger;
  let p=danger||c.pending>=6?0.95:0.55;
- if(cpuLevel===1)p*=0.5;else if(cpuLevel===2)p*=0.8;
+ if(cpuLevel===0)p*=0.25;else if(cpuLevel===1)p*=0.5;else if(cpuLevel===2)p*=0.8;
  if(Math.random()<p)activateSkill('extra',idx);
 }
 function cpuDebuffed(fx){
@@ -1710,6 +1703,20 @@ function strongChoose(base,pair,nextPairs,ctx,level){
 // thinks like a beginner: no lookahead, huge noise, frequent mistakes,
 // fires small chains immediately. Levels 2/3 use the brain profiles.
 function cpuChoose(base,pair,nextPairs,ctx,level){
+ if(level===0){
+  // ★1用・初心者の頭: 先読みなし、形をほぼ見ない、1連鎖でもすぐ発火、
+  // よく間違える。火力・速度・ゲージは平等で、弱いのは思考だけ。
+  const cands=[];
+  for(let rot=0;rot<4;rot++)for(let x=0;x<COLS;x++){
+   const sim=simulatePlacement(base,pair,x,rot);if(!sim)continue;
+   let v=(sim.chain>0?sim.chain*6000+sim.cleared*300:0)+potential(sim.board)*0.08+Math.random()*160000;
+   v-=columnHeight(sim.board,2)*120;if(sim.board[HIDDEN][2]!==-1)v-=20000;
+   cands.push({...sim,v});
+  }
+  if(!cands.length)return null;
+  if(Math.random()<0.65)return cands[Math.floor(Math.random()*cands.length)]; // mistake placement
+  return cands.reduce((a,b)=>b.v>a.v?b:a);
+ }
  if(level===1){
   const cands=[];
   for(let rot=0;rot<4;rot++)for(let x=0;x<COLS;x++){
@@ -1904,7 +1911,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.15.1';
+const GAME_VERSION='1.15.2';
 const MARGIN_STEPS=[90,78,66,56,47,40]; // ojama divisor by margin level (2-player base, 90pt/ojama)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1918,7 +1925,7 @@ function ojamaDivisor(){const n=Math.min(6,alivePlayerCount());return Math.round
 function ojamaFrom(gained,mult,chain){const oj=Math.floor(gained/ojamaDivisor()*(mult||1));return chain===1&&gained>0?Math.max(1,oj):oj}
 function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now():0;marginPauseAt=0;marginShownSec=-1;updateOjamaBar(true)}
 function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='';el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
-function tickMargin(now){if(typeof storyEasyHandicap==='function'&&storyEasyHandicap())return; // ★1はマージンタイムで火力を上げない
+function tickMargin(now){ // マージンタイムも全難易度で平等
  if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner()}}
 let cpuOn=false,cpuLevel=2,onlineOn=false,cpuBoard=null,cpuQueue=[],cpuPiece=null,cpuTimer=null,cpuScore=0,pendingPlayer=0,pendingCpu=0,cpuBusy=false,mainCpuCrushCd=0;
 let oppChainUntil=0,waitingOjamaDrop=false; // online: opponent chain still resolving until this time
@@ -2653,11 +2660,10 @@ function saveStoryClear(slug){try{const f=storyClearFlags();f[slug]=true;localSt
 function isStoryCleared(slug){return !!storyClearFlags()[slug]||(storyProgress()[slug]||0)>=4}
 // ストーリー難易度は星5段階。編のdifficulty(1-5)と話数からCPU思考レベルを決める。
 // 配置速度は全レベル共通1200ms。★4・★5の編はdifficultyを足すだけで追加できる。
-const STORY_DIFFICULTY_LEVELS={1:[1,1,1,2],2:[1,2,3,4],3:[2,3,4,5],4:[3,4,5,5],5:[4,5,5,5]};
-// ★1は初心者でも勝てる水準: 思考レベルを下げ、敵のおじゃま火力と
-// スキルゲージ速度にハンデを付ける(配置速度1200ms平等は維持)。
-function storyEasyHandicap(){try{return storyActive&&storyDifficulty(STORIES[storyIdx])===1}catch(e){return false}}
-function storyEnemyFireMult(){return storyEasyHandicap()?0.45:1}
+const STORY_DIFFICULTY_LEVELS={1:[0,0,1,1],2:[1,2,3,4],3:[2,3,4,5],4:[3,4,5,5],5:[4,5,5,5]};
+// 難易度差はCPUの頭の良さ(思考レベル)だけ。火力・スキルゲージ速度・
+// マージンタイム・配置速度1200msは全難易度で平等。★1は思考レベル0
+// (初心者の頭)から始まり、初心者でも勝てる水準にする。
 function storyDifficulty(st){return Math.min(5,Math.max(1,st.difficulty||1))}
 function storyCpuLevel(st,stage){const lv=STORY_DIFFICULTY_LEVELS[storyDifficulty(st)];return lv[Math.min(stage,lv.length-1)]}
 function storyStars(st){const d=storyDifficulty(st);return '<span class="diffStars" aria-label="難易度 星'+d+'">'+'★'.repeat(d)+'<span class="off">'+'★'.repeat(5-d)+'</span></span>'}
@@ -2849,7 +2855,7 @@ function showStoryResult(win){
 $('storyBtn').onclick=()=>{ensureAudio();flowMode='offline';renderStoryList();showScreen('storySelect')};
 $('storyBox').onclick=()=>{ensureAudio();advanceStory()};
 $('storySkipBtn').onclick=()=>{ensureAudio();storyLineIdx=storyLines.length-1;advanceStory()};
-window.__story={state:()=>({active:storyActive,idx:storyIdx,stage:storyStage,phase:storyPhase,line:storyLineIdx,screen:titleScreen,difficulty:storyDifficulty(STORIES[storyIdx]),cpuLevel,fireMult:storyEnemyFireMult(),duck:storyBgmDuck,buffers:Object.keys(storyBufferCache).length,playing:!!storySource,progress:storyProgress(),clear:storyClearFlags()}),
+window.__story={state:()=>({active:storyActive,idx:storyIdx,stage:storyStage,phase:storyPhase,line:storyLineIdx,screen:titleScreen,difficulty:storyDifficulty(STORIES[storyIdx]),cpuLevel,fireMult:1,duck:storyBgmDuck,buffers:Object.keys(storyBufferCache).length,playing:!!storySource,progress:storyProgress(),clear:storyClearFlags()}),
  start:(i,s)=>startStory(i,s||0),advance:()=>advanceStory()};
 
 // ---- Gamepad: DualShock 4 (USB/Bluetooth) via Gamepad API ----

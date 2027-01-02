@@ -1883,7 +1883,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.13.0';
+const GAME_VERSION='1.13.1';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -2630,8 +2630,8 @@ function renderStoryList(){
   const cleared=prog[st.slug]||0;
   const done=isStoryCleared(st.slug);
   if(done)b.classList.add('storyCleared');
-  b.innerHTML=st.title+(done?'<span class="clearBadge">★ クリア済み</span>':'')+'<br><small>'+st.intro+'（全4話'+(done?'・エンディング到達':cleared>0?'・第'+(cleared+1)+'話から':'')+'）</small>';
-  b.onclick=()=>{ensureAudio();startStory(i,Math.min(cleared,3))};
+  b.innerHTML=st.title+(done?'<span class="clearBadge">★ クリア済み</span>':'')+'<br><small>'+st.intro+'（全4話'+(done?'・エンディング到達・第1話から':cleared>0?'・第'+(cleared+1)+'話から':'')+'）</small>';
+  b.onclick=()=>{ensureAudio();startStory(i,done?0:Math.min(cleared,3))};
   box.appendChild(b);
  });
 }

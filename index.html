@@ -542,7 +542,7 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
   <button id="startBtn2" class="bigBtn">ローカルプレイ</button>
    <button id="onlineBtn" class="bigBtn">オンライン対戦</button>
   <button id="settingsBtn" class="backBtn">音量設定</button>
-  <div style="font-size:8px;opacity:.38;text-align:center;max-width:96vw;line-height:1.2;letter-spacing:-.2px;margin:0;padding:0">ボイス: VOICEVOX:東北きりたん / 夜語トバリ / 春日部つむぎ / 九州そら / 中部つるぎ / 四国めたん / 雨晴はう / 中国うさぎ / 猫使ビィ / Voidoll / あんこもん / 冥鳴ひまり / 後鬼 / 櫻歌ミコ / 波音リツ / 春歌ナナ / ずんだもん / 黒沢冴白 / 東北ずん子 / 白上虎太郎 / 玄野武宏 / †聖騎士 紅桜† / 離途 / 青山龍星</div>
+  <div style="font-size:8px;opacity:.38;text-align:center;max-width:96vw;line-height:1.2;letter-spacing:-.2px;margin:0;padding:0">ボイス: VoxCPM2</div>
  </section>
  <section class="screen" data-screen="settings">
   <h2>音量設定</h2>
@@ -1880,7 +1880,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.13.3';
+const GAME_VERSION='1.14.0';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}

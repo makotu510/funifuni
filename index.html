@@ -646,7 +646,8 @@ let board,queue,piece,score,maxChain,state,lastFall,lockAt,startedAt,pausedAt,el
 let guideOn=false,guide=null;
 let audio=null,master=null,bgmGain=null,sfxGain=null,bgmTimer=null,bgmStep=0,particles=[],landed=new Map(),fallingOjama=[];
 const volSettings=(()=>{try{const v=JSON.parse(localStorage.getItem('funifuni_vol')||'{}');return{master:v.master??.8,bgm:v.bgm??.7,sfx:v.sfx??.9,voice:v.voice??.95}}catch(e){return{master:.8,bgm:.7,sfx:.9,voice:.95}}})();
-function applyVolumes(){if(master)master.gain.value=volSettings.master*.7;if(bgmGain)bgmGain.gain.value=volSettings.bgm;if(sfxGain)sfxGain.gain.value=volSettings.sfx}
+let storyBgmDuck=1; // ストーリー会話中はBGMを下げて声を聞き取りやすくする
+function applyVolumes(){if(master)master.gain.value=volSettings.master*.7;if(bgmGain)bgmGain.gain.value=volSettings.bgm*storyBgmDuck;if(sfxGain)sfxGain.gain.value=volSettings.sfx}
 function saveVolumes(){try{localStorage.setItem('funifuni_vol',JSON.stringify(volSettings))}catch(e){}}
 function voiceVol(){return Math.max(0,Math.min(1,volSettings.master*volSettings.voice))}
 function ensureAudio(){
@@ -1031,8 +1032,10 @@ function gaugeBoostOf(side,idx){
 }
 function fireMultOf(side,idx){
  if(side==='player')return fxActive(fxUntil.fire)?1.5:1;
- if(side==='cpu')return fxActive(cpuFx.fire)?1.5:1;
- const c=extraCpus[idx];return c&&fxActive(c.fireUntil||0)?1.5:1;
+ const storyMult=(typeof storyEnemyFireMult==='function')?storyEnemyFireMult():1;
+ if(side==='cpu')return (fxActive(cpuFx.fire)?1.5:1)*storyMult;
+ const c=extraCpus[idx];const enemy=!teamMode||!c||c.team!==playerTeam;
+ return (c&&fxActive(c.fireUntil||0)?1.5:1)*(enemy?storyMult:1);
 }
 function skillCharOf(side,idx){return side==='player'?charIndex:side==='cpu'?cpuCharIndex:(extraCpus[idx]?extraCpus[idx].char:0)}
 function skillCostOf(side,idx){const d=SKILL_DEFS[skillCharOf(side,idx)];return d?d.cost:100}
@@ -1040,6 +1043,11 @@ function skillTypeOf(side,idx){const d=SKILL_DEFS[skillCharOf(side,idx)];return 
 function gainGauge(side,amt,idx){
  if(!skillOn()||amt<=0)return;
  amt*=gaugeBoostOf(side,idx);
+ // ★1ハンデ: 敵CPUのスキルゲージはゆっくり溜まる
+ if(side!=='player'&&typeof storyEasyHandicap==='function'&&storyEasyHandicap()){
+  const enemy=side==='cpu'||!teamMode||!extraCpus[idx]||extraCpus[idx].team!==playerTeam;
+  if(enemy)amt*=0.6;
+ }
  const cap=skillCostOf(side,idx);
  if(side==='player'){const before=skillGauge;skillGauge=Math.min(cap,skillGauge+amt);if(before<cap&&skillGauge>=cap)sfx('skillFull');updateSkillUI()}
  else if(side==='cpu'){cpuGauge=Math.min(cap,cpuGauge+amt)}
@@ -1096,6 +1104,8 @@ function opponentsOf(side,idx){
 }
 function addPendingTo(desc,n){
  if(n<=0)return;
+ // ★1ハンデ: スキル由来のおじゃまも半分に
+ if(desc==='player'&&typeof storyEasyHandicap==='function'&&storyEasyHandicap())n=Math.max(1,Math.round(n*0.5));
  if(desc==='player'){pendingPlayer=Math.min(180,pendingPlayer+n);sfx('ojamaWarn')}
  else if(desc==='main'){pendingCpu=Math.min(180,pendingCpu+n)}
  else if(extraCpus[desc]){extraCpus[desc].pending=Math.min(180,extraCpus[desc].pending+n)}
@@ -1894,7 +1904,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.15.0';
+const GAME_VERSION='1.15.1';
 const MARGIN_STEPS=[90,78,66,56,47,40]; // ojama divisor by margin level (2-player base, 90pt/ojama)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1908,7 +1918,8 @@ function ojamaDivisor(){const n=Math.min(6,alivePlayerCount());return Math.round
 function ojamaFrom(gained,mult,chain){const oj=Math.floor(gained/ojamaDivisor()*(mult||1));return chain===1&&gained>0?Math.max(1,oj):oj}
 function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now():0;marginPauseAt=0;marginShownSec=-1;updateOjamaBar(true)}
 function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='';el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
-function tickMargin(now){if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner()}}
+function tickMargin(now){if(typeof storyEasyHandicap==='function'&&storyEasyHandicap())return; // ★1はマージンタイムで火力を上げない
+ if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner()}}
 let cpuOn=false,cpuLevel=2,onlineOn=false,cpuBoard=null,cpuQueue=[],cpuPiece=null,cpuTimer=null,cpuScore=0,pendingPlayer=0,pendingCpu=0,cpuBusy=false,mainCpuCrushCd=0;
 let oppChainUntil=0,waitingOjamaDrop=false; // online: opponent chain still resolving until this time
 function opponentChainActive(){if(performance.now()<oppChainUntil)return true;if(cpuBusy)return true;return extraCpus.some(c=>c.alive&&c.chainUntil&&performance.now()<c.chainUntil)}
@@ -2634,7 +2645,7 @@ const STORIES=[
 ];
 
 // ---- ストーリーモード ----
-let storyActive=false,storyIdx=0,storyStage=0,storyLines=[],storyLineIdx=0,storyPhase='pre',storyAudio=null,storyClipCache={};
+let storyActive=false,storyIdx=0,storyStage=0,storyLines=[],storyLineIdx=0,storyPhase='pre',storyAudio=null,storyClipCache={},storyBufferCache={},storySource=null;
 function storyProgress(){try{return JSON.parse(localStorage.getItem('funifuni_story')||'{}')}catch(e){return{}}}
 function saveStoryProgress(slug,cleared){try{const p=storyProgress();p[slug]=Math.max(p[slug]||0,cleared);localStorage.setItem('funifuni_story',JSON.stringify(p))}catch(e){}}
 function storyClearFlags(){try{return JSON.parse(localStorage.getItem('funifuni_story_clear')||'{}')}catch(e){return{}}}
@@ -2642,7 +2653,11 @@ function saveStoryClear(slug){try{const f=storyClearFlags();f[slug]=true;localSt
 function isStoryCleared(slug){return !!storyClearFlags()[slug]||(storyProgress()[slug]||0)>=4}
 // ストーリー難易度は星5段階。編のdifficulty(1-5)と話数からCPU思考レベルを決める。
 // 配置速度は全レベル共通1200ms。★4・★5の編はdifficultyを足すだけで追加できる。
-const STORY_DIFFICULTY_LEVELS={1:[1,1,2,3],2:[1,2,3,4],3:[2,3,4,5],4:[3,4,5,5],5:[4,5,5,5]};
+const STORY_DIFFICULTY_LEVELS={1:[1,1,1,2],2:[1,2,3,4],3:[2,3,4,5],4:[3,4,5,5],5:[4,5,5,5]};
+// ★1は初心者でも勝てる水準: 思考レベルを下げ、敵のおじゃま火力と
+// スキルゲージ速度にハンデを付ける(配置速度1200ms平等は維持)。
+function storyEasyHandicap(){try{return storyActive&&storyDifficulty(STORIES[storyIdx])===1}catch(e){return false}}
+function storyEnemyFireMult(){return storyEasyHandicap()?0.45:1}
 function storyDifficulty(st){return Math.min(5,Math.max(1,st.difficulty||1))}
 function storyCpuLevel(st,stage){const lv=STORY_DIFFICULTY_LEVELS[storyDifficulty(st)];return lv[Math.min(stage,lv.length-1)]}
 function storyStars(st){const d=storyDifficulty(st);return '<span class="diffStars" aria-label="難易度 星'+d+'">'+'★'.repeat(d)+'<span class="off">'+'★'.repeat(5-d)+'</span></span>'}
@@ -2666,8 +2681,11 @@ async function startStory(i,stage){
  await ensureCharAssets([st.hero,...sg.opp,...sg.allies]);
  await Promise.all([loadStoryVoices(i,stage),loadStoryBg(i,stage)]);
  clearStoryClipCache();
- const first=prepareStoryAudio(0,'pre');
- if(first&&first.readyState<2)await Promise.race([new Promise(r=>first.addEventListener('canplay',r,{once:true})),new Promise(r=>setTimeout(r,2500))]);
+ // デコード済みPCMは現在の話の分だけ保持する(メモリ対策)
+ for(const k of Object.keys(storyBufferCache))if(!k.startsWith(i+'_'+stage+'_'))delete storyBufferCache[k];
+ // 会話開始前に全セリフをPCMへデコードしておく。再生中のデコード競合で
+ // 途中が欠けるのを防ぐ(スマホで「あい　お」のように抜ける症状対策)。
+ await Promise.race([preloadStoryPhase('pre'),new Promise(r=>setTimeout(r,6000))]);
  showStoryDialogue('pre');
 }
 let storyVoiceCache={};
@@ -2702,10 +2720,43 @@ function prepareStoryAudio(idx,phase){
  if(!clip)return null;
  try{const a=new Audio();a.preload='auto';a.src=clip;a.load();storyClipCache[key]=a;return a}catch(e){return null}
 }
-function clearStoryClipCache(){for(const k of Object.keys(storyClipCache)){try{storyClipCache[k].pause()}catch(e){}}storyClipCache={}}
+// ストーリー音声はWebAudioで事前にPCMデコードしてから再生する。
+// HTMLAudioのストリーミング再生中に次セリフのデコードや画像デコードが
+// 重なるとスマホで中間が欠けることがあったため、再生中は重い処理をしない。
+function decodeStoryClip(idx,phase){
+ phase=phase||storyPhase;
+ const key=storyIdx+'_'+storyStage+'_'+phase+'_'+idx;
+ if(storyBufferCache[key])return storyBufferCache[key];
+ const clip=storyVoiceClip(storyIdx,storyStage,phase,idx);
+ if(!clip||!audio)return Promise.resolve(null);
+ const p=(async()=>{
+  try{
+   const b64=clip.split(',')[1];if(!b64)return null;
+   const bin=atob(b64);const bytes=new Uint8Array(bin.length);
+   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+   return await audio.decodeAudioData(bytes.buffer);
+  }catch(e){return null}
+ })();
+ storyBufferCache[key]=p;
+ return p;
+}
+async function preloadStoryPhase(phase){
+ const sg=STORIES[storyIdx].stages[storyStage];
+ const lines=phase==='pre'?sg.pre:sg.post;
+ const jobs=lines.map((_,i)=>decodeStoryClip(i,phase));
+ // 登場キャラ絵も会話前にデコードしておく(再生中の画像デコード回避)
+ const chars=[...new Set(lines.map(l=>l[0]))];
+ for(const ci of chars){const ch=CHARACTERS[ci];if(ch&&ch.img){const im=new Image();im.src=ch.img;if(im.decode)jobs.push(im.decode().catch(()=>{}))}}
+ await Promise.all(jobs);
+}
+function stopStoryAudio(){
+ if(storySource){try{storySource.stop()}catch(e){}try{storySource.disconnect()}catch(e){}storySource=null}
+ if(storyAudio){try{storyAudio.pause()}catch(e){}storyAudio=null}
+}
+function clearStoryClipCache(){stopStoryAudio();for(const k of Object.keys(storyClipCache)){try{storyClipCache[k].pause()}catch(e){}}storyClipCache={}}
 function showStoryDialogue(phase){
- if(phase!=='pre'||!storyClipCache['pre_0'])clearStoryClipCache();
  abortInFlightPreload();
+ storyBgmDuck=0.3;applyVolumes();
  storyPhase=phase;
  const st=STORIES[storyIdx],sg=st.stages[storyStage];
  storyLines=phase==='pre'?sg.pre:sg.post;storyLineIdx=0;
@@ -2722,20 +2773,29 @@ function renderStoryLine(){
  $('storyImg').src=ch.img||CHAR_PLACEHOLDER;
  $('storyName').textContent=ch.name;
  $('storyText').textContent=line[1];
- if(storyAudio){try{storyAudio.pause()}catch(e){}storyAudio=null}
- const a=prepareStoryAudio(storyLineIdx);
- if(a){storyAudio=a;try{a.currentTime=0}catch(e){}a.volume=voiceVol();
-  const tryPlay=()=>{if(storyAudio!==a)return;(a.play()||Promise.resolve()).catch(()=>{a.addEventListener('canplay',()=>{if(storyAudio===a)(a.play()||Promise.resolve()).catch(()=>{})},{once:true})})};
-  if(a.readyState>=2)tryPlay();else{a.addEventListener('canplay',tryPlay,{once:true});tryPlay()}
- }
- // 次のセリフを先にデコードしておく(タップ直後のデコード待ち・途切れ防止)
- if(storyLineIdx+1<storyLines.length)setTimeout(()=>{prepareStoryAudio(storyLineIdx+1);
-  const nl=storyLines[storyLineIdx+1],nch=nl&&CHARACTERS[nl[0]];
-  if(nch&&nch.img){const im=new Image();im.src=nch.img;if(im.decode)im.decode().catch(()=>{})}
- },400);
+ stopStoryAudio();
+ const idx=storyLineIdx,phase=storyPhase;
+ decodeStoryClip(idx,phase).then(buf=>{
+  if(storyLineIdx!==idx||storyPhase!==phase)return; // 既に次のセリフへ進んでいる
+  if(buf&&audio){
+   try{
+    ensureAudio();
+    const src=audio.createBufferSource();src.buffer=buf;
+    const g=audio.createGain();g.gain.value=voiceVol();
+    src.connect(g);g.connect(audio.destination);
+    storySource=src;src.start();
+    return;
+   }catch(e){}
+  }
+  // デコード失敗時のみ従来のHTMLAudio再生にフォールバック
+  const a=prepareStoryAudio(idx,phase);
+  if(a){storyAudio=a;try{a.currentTime=0}catch(e){}a.volume=voiceVol();
+   (a.play()||Promise.resolve()).catch(()=>{a.addEventListener('canplay',()=>{if(storyAudio===a)(a.play()||Promise.resolve()).catch(()=>{})},{once:true})});
+  }
+ });
 }
 function advanceStory(){
- if(storyAudio){try{storyAudio.pause()}catch(e){}storyAudio=null}
+ stopStoryAudio();
  storyLineIdx++;
  if(storyLineIdx<storyLines.length){renderStoryLine();return}
  if(storyPhase==='pre')startStoryBattle();
@@ -2743,12 +2803,15 @@ function advanceStory(){
   const st=STORIES[storyIdx];
   saveStoryProgress(st.slug,storyStage+1);
   if(storyStage>=3)saveStoryClear(st.slug); // エンディング到達でクリアフラグ保存
-  if(storyStage>=3){storyActive=false;$('title').style.display='flex';renderStoryList();showScreen('storySelect')}
+  if(storyStage>=3){storyActive=false;storyBgmDuck=1;applyVolumes();$('title').style.display='flex';renderStoryList();showScreen('storySelect')}
   else startStory(storyIdx,storyStage+1);
  }
 }
 async function startStoryBattle(){
  const st=STORIES[storyIdx],sg=st.stages[storyStage];
+ stopStoryAudio();
+ storyBgmDuck=1;applyVolumes();
+ preloadStoryPhase('post'); // 試合中に勝利後会話をデコードしておく
  charIndex=st.hero;
  const preset=[...sg.opp,...sg.allies];
  const total=1+preset.length;
@@ -2772,20 +2835,21 @@ function showStoryResult(win){
   msg.innerHTML='勝ち！<span style="font-size:20px">'+sg.name+' クリア！</span>'
    +'<span><button id="storyNextBtn">'+(storyStage>=3?'エンディングへ':'次の話へ')+'</button><button id="storyTitleBtn">タイトルへ</button></span>';
   msg.style.display='flex';
-  prepareStoryAudio(0,'post');
+  preloadStoryPhase('post');
  $('storyNextBtn').onclick=()=>{ensureAudio();msg.style.display='none';const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}showStoryDialogue('post')};
  }else{
   msg.innerHTML='負け…<span style="font-size:20px">'+sg.name+'</span>'
    +'<span><button id="storyRetryBtn">リトライ</button><button id="storyTitleBtn">タイトルへ</button></span>';
   msg.style.display='flex';
-  $('storyRetryBtn').onclick=()=>{ensureAudio();msg.style.display='none';const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}startStory(storyIdx,storyStage)};
+  // リトライは会話を飛ばして直接試合から
+  $('storyRetryBtn').onclick=()=>{ensureAudio();stopStoryAudio();msg.style.display='none';const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}startStoryBattle()};
  }
- $('storyTitleBtn').onclick=()=>{storyActive=false;$('cpuBtn').click()};
+ $('storyTitleBtn').onclick=()=>{storyActive=false;storyBgmDuck=1;applyVolumes();stopStoryAudio();$('cpuBtn').click()};
 }
 $('storyBtn').onclick=()=>{ensureAudio();flowMode='offline';renderStoryList();showScreen('storySelect')};
 $('storyBox').onclick=()=>{ensureAudio();advanceStory()};
 $('storySkipBtn').onclick=()=>{ensureAudio();storyLineIdx=storyLines.length-1;advanceStory()};
-window.__story={state:()=>({active:storyActive,idx:storyIdx,stage:storyStage,phase:storyPhase,line:storyLineIdx,screen:titleScreen,difficulty:storyDifficulty(STORIES[storyIdx]),cpuLevel,progress:storyProgress(),clear:storyClearFlags()}),
+window.__story={state:()=>({active:storyActive,idx:storyIdx,stage:storyStage,phase:storyPhase,line:storyLineIdx,screen:titleScreen,difficulty:storyDifficulty(STORIES[storyIdx]),cpuLevel,fireMult:storyEnemyFireMult(),duck:storyBgmDuck,buffers:Object.keys(storyBufferCache).length,playing:!!storySource,progress:storyProgress(),clear:storyClearFlags()}),
  start:(i,s)=>startStory(i,s||0),advance:()=>advanceStory()};
 
 // ---- Gamepad: DualShock 4 (USB/Bluetooth) via Gamepad API ----

@@ -708,7 +708,7 @@ if(window.__FUNI_MISC){const lg=document.getElementById('titleLogo');if(lg)lg.sr
 // 対戦開始時は参加キャラ全員の読み込み完了を待つ(ensureCharAssets)。
 const CHAR_PLACEHOLDER='data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2284%22 height=%22105%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%233a2c52%22/%3E%3Ctext x=%2250%25%22 y=%2256%25%22 font-size=%2230%22 text-anchor=%22middle%22 fill=%22%23ffe36e%22%3E%E2%80%A6%3C/text%3E%3C/svg%3E';
 const assetState=CHARACTERS.map(ch=>ch.img?'loaded':'idle'); // idle|loading|loaded|error
-const assetPromises={};
+const assetPromises={};const assetScripts={};const assetResolvers={};
 let assetHold=false; // 対戦開始待ちの間、先読みの新規開始を止めて参加キャラを優先
 function applyCharAsset(i){
  const ch=CHARACTERS[i],a=(window.__FUNI_ASSETS||{})[ch.slug];
@@ -732,13 +732,23 @@ function loadCharAsset(i){
  if(assetPromises[i])return assetPromises[i];
  assetState[i]='loading';
  assetPromises[i]=new Promise(resolve=>{
+  assetResolvers[i]=resolve;
   const sc=document.createElement('script');
+  assetScripts[i]=sc;
   sc.src='assets/'+CHARACTERS[i].slug+'.js';sc.async=true;
-  sc.onload=()=>{const ok=applyCharAsset(i);assetState[i]=ok?'loaded':'error';if(!ok)delete assetPromises[i];resolve(ok)};
-  sc.onerror=()=>{assetState[i]='error';delete assetPromises[i];sc.remove();resolve(false)};
+  sc.onload=()=>{if(assetScripts[i]!==sc)return;delete assetScripts[i];delete assetResolvers[i];const ok=applyCharAsset(i);assetState[i]=ok?'loaded':'error';if(!ok)delete assetPromises[i];resolve(ok)};
+  sc.onerror=()=>{delete assetScripts[i];delete assetResolvers[i];assetState[i]='error';delete assetPromises[i];sc.remove();resolve(false)};
   document.head.appendChild(sc);
  });
  return assetPromises[i];
+}
+function abortInFlightPreload(){ // ストーリー会話開始時に裏の先読みを止める(音声の途切れ防止)
+ for(let i=0;i<CHARACTERS.length;i++){
+  if(assetState[i]!=='loading')continue;
+  if(assetScripts[i]){try{assetScripts[i].remove()}catch(e){}delete assetScripts[i]}
+  assetState[i]='idle';delete assetPromises[i];
+  if(assetResolvers[i]){const r=assetResolvers[i];delete assetResolvers[i];r(false)}
+ }
 }
 function preloadAssets(indices,concurrency=1,gapMs=0){
  const queue=[...new Set(indices)].filter(i=>CHARACTERS[i]&&assetState[i]!=='loaded');
@@ -779,6 +789,7 @@ function startIdlePreload(){
   if(idx>=queue.length)return;
   if(assetHold){setTimeout(step,500);return}
   if(typeof onlineOn!=='undefined'&&onlineOn&&state==='play'){setTimeout(step,2000);return} // オンライン対戦中は帯域を譲る
+  if(typeof storyActive!=='undefined'&&storyActive){setTimeout(step,1000);return} // ストーリー会話中は音声を途切れさせないため先読みを止める
   const i=queue[idx++];
   loadCharAsset(i).then(()=>{
    setTimeout(()=>{if(window.requestIdleCallback)requestIdleCallback(step,{timeout:2000});else step()},350);
@@ -1880,7 +1891,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.14.0';
+const GAME_VERSION='1.14.1';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -2620,7 +2631,7 @@ const STORIES=[
 ];
 
 // ---- ストーリーモード ----
-let storyActive=false,storyIdx=0,storyStage=0,storyLines=[],storyLineIdx=0,storyPhase='pre',storyAudio=null;
+let storyActive=false,storyIdx=0,storyStage=0,storyLines=[],storyLineIdx=0,storyPhase='pre',storyAudio=null,storyClipCache={};
 function storyProgress(){try{return JSON.parse(localStorage.getItem('funifuni_story')||'{}')}catch(e){return{}}}
 function saveStoryProgress(slug,cleared){try{const p=storyProgress();p[slug]=Math.max(p[slug]||0,cleared);localStorage.setItem('funifuni_story',JSON.stringify(p))}catch(e){}}
 function storyClearFlags(){try{return JSON.parse(localStorage.getItem('funifuni_story_clear')||'{}')}catch(e){return{}}}
@@ -2640,11 +2651,14 @@ function renderStoryList(){
  });
 }
 async function startStory(i,stage){
- storyIdx=i;storyStage=stage;storyActive=true;flowMode='offline';
+ storyIdx=i;storyStage=stage;storyActive=true;flowMode='offline';abortInFlightPreload();
  const st=STORIES[i],sg=st.stages[stage];
  charIndex=st.hero;
  await ensureCharAssets([st.hero,...sg.opp,...sg.allies]);
  await Promise.all([loadStoryVoices(i,stage),loadStoryBg(i,stage)]);
+ clearStoryClipCache();
+ const first=prepareStoryAudio(0,'pre');
+ if(first&&first.readyState<2)await Promise.race([new Promise(r=>first.addEventListener('canplay',r,{once:true})),new Promise(r=>setTimeout(r,2500))]);
  showStoryDialogue('pre');
 }
 let storyVoiceCache={};
@@ -2671,7 +2685,18 @@ function storyVoiceClip(i,stage,phase,idx){
  const v=(window.__FUNI_STORY_VOICES||{})[STORIES[i].slug+'_'+stage+'_'+phase];
  return v?v[idx]:null;
 }
+function prepareStoryAudio(idx,phase){
+ phase=phase||storyPhase;
+ const key=phase+'_'+idx;
+ if(storyClipCache[key])return storyClipCache[key];
+ const clip=storyVoiceClip(storyIdx,storyStage,phase,idx);
+ if(!clip)return null;
+ try{const a=new Audio();a.preload='auto';a.src=clip;a.load();storyClipCache[key]=a;return a}catch(e){return null}
+}
+function clearStoryClipCache(){for(const k of Object.keys(storyClipCache)){try{storyClipCache[k].pause()}catch(e){}}storyClipCache={}}
 function showStoryDialogue(phase){
+ if(phase!=='pre'||!storyClipCache['pre_0'])clearStoryClipCache();
+ abortInFlightPreload();
  storyPhase=phase;
  const st=STORIES[storyIdx],sg=st.stages[storyStage];
  storyLines=phase==='pre'?sg.pre:sg.post;storyLineIdx=0;
@@ -2689,8 +2714,16 @@ function renderStoryLine(){
  $('storyName').textContent=ch.name;
  $('storyText').textContent=line[1];
  if(storyAudio){try{storyAudio.pause()}catch(e){}storyAudio=null}
- const clip=storyVoiceClip(storyIdx,storyStage,storyPhase,storyLineIdx);
- if(clip){try{storyAudio=new Audio(clip);storyAudio.volume=voiceVol();(storyAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}}
+ const a=prepareStoryAudio(storyLineIdx);
+ if(a){storyAudio=a;try{a.currentTime=0}catch(e){}a.volume=voiceVol();
+  const tryPlay=()=>{if(storyAudio!==a)return;(a.play()||Promise.resolve()).catch(()=>{a.addEventListener('canplay',()=>{if(storyAudio===a)(a.play()||Promise.resolve()).catch(()=>{})},{once:true})})};
+  if(a.readyState>=2)tryPlay();else{a.addEventListener('canplay',tryPlay,{once:true});tryPlay()}
+ }
+ // 次のセリフを先にデコードしておく(タップ直後のデコード待ち・途切れ防止)
+ if(storyLineIdx+1<storyLines.length)setTimeout(()=>{prepareStoryAudio(storyLineIdx+1);
+  const nl=storyLines[storyLineIdx+1],nch=nl&&CHARACTERS[nl[0]];
+  if(nch&&nch.img){const im=new Image();im.src=nch.img;if(im.decode)im.decode().catch(()=>{})}
+ },400);
 }
 function advanceStory(){
  if(storyAudio){try{storyAudio.pause()}catch(e){}storyAudio=null}
@@ -2730,7 +2763,8 @@ function showStoryResult(win){
   msg.innerHTML='勝ち！<span style="font-size:20px">'+sg.name+' クリア！</span>'
    +'<span><button id="storyNextBtn">'+(storyStage>=3?'エンディングへ':'次の話へ')+'</button><button id="storyTitleBtn">タイトルへ</button></span>';
   msg.style.display='flex';
-  $('storyNextBtn').onclick=()=>{ensureAudio();msg.style.display='none';const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}showStoryDialogue('post')};
+  prepareStoryAudio(0,'post');
+ $('storyNextBtn').onclick=()=>{ensureAudio();msg.style.display='none';const rf=$('resultFx');if(rf){clearTimeout(rf._hideTimer);rf.style.display='none'}showStoryDialogue('post')};
  }else{
   msg.innerHTML='負け…<span style="font-size:20px">'+sg.name+'</span>'
    +'<span><button id="storyRetryBtn">リトライ</button><button id="storyTitleBtn">タイトルへ</button></span>';

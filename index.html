@@ -505,6 +505,16 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 @keyframes charLoadingPulse{from{opacity:.45}to{opacity:.9}}
 #loadOverlay{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:#10051fb8;color:#ffe36e;font-size:26px;font-weight:1000;text-shadow:3px 3px 0 #000;text-align:center;padding:20px}
 #loadOverlay.show{display:flex}
+
+/* === ver1.11.0: 結果ボタン最前面 / ロビー他人の選択枠 / 準備完了ロック === */
+#msg{z-index:55}
+#charSelect button{position:relative}
+#charSelect button .others{position:absolute;top:2px;right:2px;display:none;gap:2px;align-items:center;background:#000a;color:#fff;font-size:11px;font-weight:1000;padding:1px 5px;border:2px solid #4dd0e1}
+#charSelect button .others i{width:10px;height:10px;display:inline-block;border:1px solid #000}
+#charSelect button.otherSel{box-shadow:inset 0 0 0 4px #4dd0e1}
+#charSelect.locked button:not(.selected){opacity:.45}
+#charSelect.locked button.selected{outline:4px solid #7ee787}
+#teamPanel button.locked{opacity:.45}
 </style>
 </head>
 <body>
@@ -641,6 +651,7 @@ function sfx(name,chain=1){
  else if(name==='ojamaLand'){tone(95,.3,'sine',.42,38);tone(55,.38,'triangle',.34,28,.01);tone(180,.1,'square',.10,70);[0,.04,.09].forEach((d,i)=>tone(260-i*55,.06,'square',.05,110,d))}
  else if(name==='ojamaWarn'){tone(988,.1,'square',.07);tone(988,.1,'square',.07,null,.14)}
  else if(name==='allclear'){[523,659,784,1046].forEach((f,i)=>tone(f,.22,'triangle',.16,null,i*.09))}
+ else if(name==='skillFull'){[880,1174,1568,2093].forEach((f,i)=>tone(f,.16,'square',.10,null,i*.07));tone(2637,.28,'sine',.12,null,.3)}
  else if(name==='over'){[392,330,262,196].forEach((f,i)=>tone(f,.28,'triangle',.16,null,i*.16))}
 }
 function startBgm(){
@@ -661,7 +672,7 @@ addEventListener('keydown',ensureAudio);
 
 const CHARACTERS=[{"name": "ルル", "slug": "lulu", "desc": "明るい星魔法", "lines": ["いくよ！", "まだまだ！", "いい感じ！", "止まらないよ！", "すごい、すごい！", "大連鎖だよ！", "もう止められない！", "伝説の連鎖！", "宇宙まで届け！", "神話の始まりだよ！"], "skill": "スターライト・ドパミンシャワー！"}, {"name": "アオイ", "slug": "aoi", "desc": "冷静な計算派", "lines": ["計算通り。", "まだ序章よ。", "読み通りね。", "連鎖は加速する。", "美しい盤面だわ。", "止める理由がない。", "理論値を超える。", "完全な支配よ。", "星の配置すら味方ね。", "証明完了。"], "skill": "フローズン・ロジックバースト！"}, {"name": "ヒカリ", "slug": "hikari", "desc": "元気なぷに娘", "lines": ["ぷにっ！", "まだまだ跳ねるよ！", "いいぞいいぞ！", "止まんない止まんない！", "大暴れだー！", "ぷにぷに大行進！", "太陽まで跳ぶよ！", "すごすぎて笑える！", "宇宙一のぷに！", "伝説のぷにぷに！"], "skill": "サンシャイン・ぷにぷに大爆発！"}, {"name": "ユキ", "slug": "yuki", "desc": "雪の巫女", "lines": ["凛と。", "まだ冷たいわ。", "凍てつく連鎖。", "雪崩が来る。", "美しい結晶ね。", "止まらない吹雪。", "絶対零度よ。", "冬の女王の名にかけて。", "世界を白く染める。", "永遠の冬を。"], "skill": "ブリザード・クリスタルレクイエム！"}, {"name": "カエデ", "slug": "kaede", "desc": "紅葉のくのいち", "lines": ["いくで！", "まだまだや！", "燃えてきた！", "紅葉乱舞！", "止まらへん！", "大炎上や！", "嵐を呼ぶで！", "伝説の忍びや！", "天まで燃え上がれ！", "世界一のくのいちや！"], "skill": "紅葉・爆炎手裏剣！"}, {"name": "リン", "slug": "rin", "desc": "連鎖の研究者", "lines": ["ふむ。", "計算開始。", "データ通り。", "加速するよ。", "興味深い。", "理論値に接近。", "限界突破。", "完璧な連鎖式。", "宇宙の法則すら味方。", "証明完了だよ。"], "skill": "アルゴリズム・オーバードライブ！"}, {"name": "モチ", "slug": "mochi", "desc": "ロップイヤーうさぎ", "lines": ["ぴょん！", "まだ跳べるよ。", "耳が揺れる〜。", "ぴょんぴょん！", "すごいすごい！", "大ジャンプ！", "月まで跳ぶよ！", "止まれないの！", "宇宙うさぎだよ！", "伝説のぴょん！"], "skill": "もちもち・ムーンライトジャンプ！"}, {"name": "ミケ", "slug": "mike", "desc": "三毛猫", "lines": ["にゃん。", "まだにゃ。", "いい感じにゃ。", "爪がうずくにゃ。", "大暴れにゃ！", "魚が逃げるにゃ！", "止まらないにゃ！", "伝説の猫にゃ！", "月を掴むにゃ！", "神様の猫にゃ！"], "skill": "にゃんこ・フィッシュフィーバー！"}, {"name": "ピコ", "slug": "piko", "desc": "まるいロボット", "lines": ["ピコッ。", "連鎖、開始。", "順調です。", "加速します。", "出力、上昇中。", "限界に接近。", "オーバーヒート寸前。", "伝説の演算。", "宇宙規模の処理。", "完全勝利です。"], "skill": "ピコピコ・ハイパービーム！"}, {"name": "マリン", "slug": "marin", "desc": "海賊船の水兵", "lines": ["出航だよ！", "波に乗ってる！", "まだまだ航海は続くよ！", "嵐の予感…！", "大波が来るよ！", "止められない潮流だよ！", "海の底まで届け！", "伝説の航海だよ！", "世界中の海を制覇する！", "大海原の女王だよ！"], "skill": "グランド・タイダルウェーブ！"}, {"name": "ノア", "slug": "noa", "desc": "生意気パーカー娘", "lines": ["ふふん、見てなさい！", "まだまだ序の口よ！", "あら、ついてこれる？", "止まらないんだから！", "すごいでしょ、すごいでしょ！", "もう降参しちゃえば？", "あたしの本気、見せてあげる！", "伝説になるのはあたしよ！", "世界中があたしに夢中！", "女王様はあたしなんだから！"], "skill": "ハートブレイク・ツインテールラッシュ！"}, {"name": "ヴィオラ", "slug": "viola", "desc": "ゴスロリお嬢", "lines": ["うふふ、始まるわ。", "まだ眠い時間よ。", "あら、驚いた？", "闇は深まるばかり。", "素敵な悲鳴を聞かせて。", "もう逃げられないわ。", "夜の女王の舞踏会よ。", "永遠の夜へご招待。", "世界は闇に染まるの。", "私こそが夜そのもの。"], "skill": "ミッドナイト・パラソルレクイエム！"}, {"name": "カグヤ", "slug": "kaguya", "desc": "和風からかい娘", "lines": ["あらあら、始めるわよ。", "まだまだこれから。", "ついてこられるかしら？", "風が騒ぎ始めたわ。", "見事でしょう？", "もう手遅れよ。", "舞い踊りなさい。", "月夜の宴は終わらない。", "天女の舞を見せてあげる。", "私が月の女王よ。"], "skill": "扇風・からかい乱舞！"}, {"name": "ミミ", "slug": "mimi", "desc": "バニー耳メイド", "lines": ["ご主人様、見ててね！", "まだまだ跳べるよ！", "ついてこれるかな？", "ぴょんぴょん止まらない！", "すごいでしょう？", "もうメロメロだね！", "本気のご奉仕だよ！", "伝説のメイドになるの！", "世界一可愛いのは私！", "女王様メイドは私だよ！"], "skill": "ぴょんぴょん・ご奉仕フィーバー！"}, {"name": "セリーヌ", "slug": "celine", "desc": "ドリルお嬢様", "lines": ["おほほ、始まりますわ！", "まだ序章ですわ。", "ついてこられますこと？", "優雅に参りますわ！", "見事でしょう？", "もう降参なさいな。", "私の本気、ご覧あれ！", "伝説のお嬢様ですわ！", "世界が私にひれ伏すの！", "女王は私ですわ！"], "skill": "ゴールデン・ドリルエレガンス！"}, {"name": "メル", "slug": "mel", "desc": "からかいナース", "lines": ["あら、ドキドキしてる？", "まだ診察中よ。", "脈が速くなってきたね。", "止まらない鼓動ね！", "すごい数値よ！", "もう手遅れかもね。", "本気の治療を始めるわ！", "伝説のナースになるの！", "世界中をドキドキさせる！", "女王様ナースは私よ！"], "skill": "ハートビート・ドキドキ注射！"}, {"name": "エルナ", "slug": "elna", "desc": "森カフェのエルフ店員", "lines": ["いらっしゃいませ！", "まだまだ膨らむのだ！", "森の恵みたっぷり！", "ふにふに大喜び！", "特製フルーツ盛り合わせ！", "森中お祭り騒ぎ！", "エルフの本気なのだ！", "千年カフェの看板メニュー！", "森の香り、銀河中へ！", "世界樹もびっくり！"], "skill": "ふにふに大繁殖！森の恵みスペシャル！"}, {"name": "レジーナ", "slug": "regina", "desc": "軍服の総司令", "lines": ["全軍、前進！", "砲撃、継続！", "戦況は我が軍有利！", "一斉射撃、用意！", "大戦果よ！", "全軍、突撃！", "総司令の本気よ！", "歴史に刻まれるわ！", "銀河艦隊、出撃！", "世界征服も夢じゃない！"], "skill": "全軍一斉射撃！ふにふに砲！"}, {"name": "ミランダ", "slug": "miranda", "desc": "褐色ギャル", "lines": ["いくよー！", "盛ってこ盛ってこー！", "映えてる映えてる！", "止まんないんだけど！", "盛り盛りじゃーん！", "パラパラ踊っちゃう！", "あたしの本気見せちゃう！", "プリクラに残そ！", "ギャルの星、輝いちゃう！", "歴史作っちゃった！"], "skill": "盛りすぎプリクラ・パラパラフィーバー！"}, {"name": "レオン", "slug": "ouji", "desc": "ふにふに王国の王子", "lines": ["ぼくについてきて！", "まだまだ行進は続くよ！", "いい感じだね！", "止まらない大行進！", "すごい、すごい！", "王国中が大騒ぎ！", "ぼくの本気だよ！", "伝説の王子になる！", "星空まで行進だ！", "世界中がぼくの王国！"], "skill": "王様の号令！ふにふに大行進！"}, {"name": "セバス", "slug": "shitsuji", "desc": "完璧すぎる執事", "lines": ["お任せください。", "まだ前菜でございます。", "お口に合いますか？", "メインディッシュです。", "見事な連鎖でございます。", "デザートもご用意を。", "執事の本気でございます。", "伝説のおもてなしを。", "星空のフルコースです。", "世界一の執事でございます。"], "skill": "おもてなしフルコース！"}, {"name": "ルーク", "slug": "kishi", "desc": "ふにふに守る騎士", "lines": ["守ってみせる！", "まだまだこれからだ！", "盾は揺るがない！", "騎士の誇りにかけて！", "見事な連鎖だ！", "ふにふには渡さない！", "聖なる光よ、集え！", "伝説の騎士になる！", "星空を守り抜く！", "世界を救う騎士だ！"], "skill": "聖なる盾！ふにふにガード！"}, {"name": "ノクス", "slug": "mahou", "desc": "星読み魔法使い", "lines": ["星が告げている…", "まだ詠唱中だよ。", "いい流れだね。", "魔法が加速する！", "星屑が舞い上がる！", "運命が動き出した！", "本気の魔法だよ！", "伝説の魔法使いになる！", "銀河の星々よ、集え！", "宇宙の真理に触れた！"], "skill": "星屑マジック！色変えの呪文！"}, {"name": "ジン", "slug": "kaizoku", "desc": "ふにふに海賊船長", "lines": ["出航だぜ！", "まだまだ波に乗るぜ！", "いい風が吹いてきた！", "嵐でも止まらねえ！", "大波が来るぞ！", "お宝は目の前だ！", "船長の本気だぜ！", "伝説の海賊になる！", "星空の海を制覇する！", "世界中の宝は俺のものだ！"], "skill": "大砲一斉発射！お宝ふにふに砲！"}];
 // 画像・ボイスは assets/<slug>.js に分離（画質・音質回復とファイルサイズ上限対策）
-for(const ch of CHARACTERS){const a=(window.__FUNI_ASSETS||{})[ch.slug]||{};ch.img=a.img||'';ch.atk=a.atk||a.img||'';ch.pose3=a.pose3||a.img||''}
+for(const ch of CHARACTERS){const a=(window.__FUNI_ASSETS||{})[ch.slug]||{};ch.img=a.img||'';ch.atk=a.atk||a.img||'';ch.pose3=a.pose3||a.img||'';ch.win=a.win||ch.atk;ch.lose=a.lose||ch.img}
 const VOICE_CLIPS=CHARACTERS.map(ch=>((window.__FUNI_ASSETS||{})[ch.slug]||{}).voices||[]);
 if(window.__FUNI_MISC){const lg=document.getElementById('titleLogo');if(lg)lg.src=window.__FUNI_MISC.logo;const ci=document.getElementById('chara');if(ci&&CHARACTERS[0])ci.src=CHARACTERS[0].img}
 // ---- キャラアセット遅延読み込み ----
@@ -675,7 +686,7 @@ let assetHold=false; // 対戦開始待ちの間、先読みの新規開始を�
 function applyCharAsset(i){
  const ch=CHARACTERS[i],a=(window.__FUNI_ASSETS||{})[ch.slug];
  if(!ch||!a||!a.img)return false;
- ch.img=a.img;ch.atk=a.atk||a.img;ch.pose3=a.pose3||a.atk||a.img;
+ ch.img=a.img;ch.atk=a.atk||a.img;ch.pose3=a.pose3||a.atk||a.img;ch.win=a.win||ch.atk;ch.lose=a.lose||a.img;
  VOICE_CLIPS[i]=a.voices||[];
  delete charImgCache[i];
  for(const k of Object.keys(boardBgCache))if(k.startsWith(i+'_'))delete boardBgCache[k];
@@ -867,17 +878,17 @@ function showResult(win){try{
  el.classList.remove('win','lose','solo');
  if(win){ // 本家: 勝った自分のキャラが大きく勝ちセリフ
   const ch=CHARACTERS[charIndex];el.classList.add('win');
-  main.src=ch.atk||ch.img;main.alt=ch.name;sub.removeAttribute('src');
+  main.src=ch.win||ch.atk||ch.img;main.alt=ch.name;sub.removeAttribute('src');
   big.textContent='やった！';line.textContent=WIN_LINES[charIndex]||'';
   $('speech').textContent=WIN_LINES[charIndex]||'やった！';playResultVoice(charIndex);
  }else if(cpuOn){ // 本家: 負けたら相手キャラが大きく勝ちセリフ、自分のキャラは小さく倒れて「ばたんきゅ〜」
   const ec=CHARACTERS[cpuCharIndex],me=CHARACTERS[charIndex];el.classList.add('lose');
-  main.src=ec.atk||ec.img;main.alt=ec.name;sub.src=me.img;sub.alt=me.name;
+  main.src=ec.win||ec.atk||ec.img;main.alt=ec.name;sub.src=me.lose||me.img;sub.alt=me.name;
   big.textContent='ばたんきゅ〜';line.textContent=WIN_LINES[cpuCharIndex]||'';
   $('cpuSpeech').textContent=WIN_LINES[cpuCharIndex]||'';playResultVoice(cpuCharIndex);
  }else{ // 一人練習: 相手がいないので自分のキャラが倒れて「ばたんきゅ〜」
   const me=CHARACTERS[charIndex];el.classList.add('solo');
-  main.src=me.img;main.alt=me.name;sub.removeAttribute('src');
+  main.src=me.lose||me.img;main.alt=me.name;sub.removeAttribute('src');
   big.textContent='ばたんきゅ〜';line.textContent='';
  }
  el.style.display='block';clearTimeout(el._hideTimer);
@@ -990,7 +1001,7 @@ function gainGauge(side,amt,idx){
  if(!skillOn()||amt<=0)return;
  amt*=gaugeBoostOf(side,idx);
  const cap=skillCostOf(side,idx);
- if(side==='player'){skillGauge=Math.min(cap,skillGauge+amt);updateSkillUI()}
+ if(side==='player'){const before=skillGauge;skillGauge=Math.min(cap,skillGauge+amt);if(before<cap&&skillGauge>=cap)sfx('skillFull');updateSkillUI()}
  else if(side==='cpu'){cpuGauge=Math.min(cap,cpuGauge+amt)}
  else{const c=extraCpus[idx];if(c)c.gauge=Math.min(cap,(c.gauge||0)+amt)}
 }
@@ -1073,16 +1084,17 @@ function skillRain(){
   document.body.appendChild(d);setTimeout(()=>d.remove(),1800);
  }
 }
+const SKILL_LINES=["星の魔法、全開だよ！", "計算は終わったわ。凍てつきなさい！", "太陽パワー、ドカーンといくよ！", "吹雪よ、舞いなさい…！", "紅葉の術、炸裂や！", "演算完了。限界を超えるよ！", "お月さまパワー、ぴょーん！", "お魚さん、みんな集合にゃ！", "出力最大、発射します！", "大波よ、押し寄せて！", "ツインテール、全開よっ！", "夜の帳、降りなさい…！", "月の舞、ご覧あれ！", "メイドパワー、全開だよ！", "ドリル全開、参りますわ！", "脈拍マックス、治療開始よ！", "森の恵み、全開なのだ！", "作戦開始！勝利を掴みなさい！", "アゲアゲマックス、いっくよー！", "王冠パワー、全開だよ！", "最高のおもてなしを、どうぞ。", "騎士の誓い、今こそ果たす！", "星々の力、解き放つよ！", "大砲全門、ぶっ放せー！"];
 function skillSay(side,charIdx){
  const ch=CHARACTERS[charIdx];if(!ch)return;
  if(side==='player'){
-  $('speech').textContent=ch.skill;
+  $('speech').textContent=SKILL_LINES[charIdx]||ch.skill;
   try{showCutin('player',ch,7,true,null,'スキル！')}catch(e){} try{skillRain()}catch(e){}
   const img=$('chara');img.classList.add('excited');setTimeout(()=>img.classList.remove('excited'),450);
-  try{if(playerVoiceAudio)playerVoiceAudio.pause();playerVoiceAudio=new Audio(VOICE_CLIPS[charIdx][10]);playerVoiceAudio.volume=voiceVol();playerVoiceAudio.playbackRate=1.12;(playerVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}
+  try{if(playerVoiceAudio)playerVoiceAudio.pause();playerVoiceAudio=new Audio(VOICE_CLIPS[charIdx][12]||VOICE_CLIPS[charIdx][10]);playerVoiceAudio.volume=voiceVol();playerVoiceAudio.playbackRate=1.12;(playerVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}
  }else{
-  if(!$('cpuBox').classList.contains('hidden'))$('cpuSpeech').textContent=ch.skill;
-  const voice=()=>{try{if(cpuVoiceAudio)cpuVoiceAudio.pause();cpuVoiceAudio=new Audio(VOICE_CLIPS[charIdx][10]);cpuVoiceAudio.volume=voiceVol()*.95;cpuVoiceAudio.playbackRate=1.12;(cpuVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}};
+  if(!$('cpuBox').classList.contains('hidden'))$('cpuSpeech').textContent=SKILL_LINES[charIdx]||ch.skill;
+  const voice=()=>{try{if(cpuVoiceAudio)cpuVoiceAudio.pause();cpuVoiceAudio=new Audio(VOICE_CLIPS[charIdx][12]||VOICE_CLIPS[charIdx][10]);cpuVoiceAudio.volume=voiceVol()*.95;cpuVoiceAudio.playbackRate=1.12;(cpuVoiceAudio.play()||Promise.resolve()).catch(()=>{})}catch(e){}};
   try{showCutin('cpu',ch,7,true,voice,'スキル！')}catch(e){voice()} try{skillRain()}catch(e){}
  }
 }
@@ -1092,7 +1104,7 @@ function settleSkillBoardCpu(side,idx){
  const res=resolveSim(b);
  if(res.chain>0){
   if(side==='cpu')cpuScore+=res.score;else extraCpus[idx].score+=res.score;
-  let oj=Math.floor(res.score/ojamaDivisor()*fireMultOf(side,idx));
+  let oj=ojamaFrom(res.score,fireMultOf(side,idx),res.chain);
   if(side==='cpu'){const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();
    if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}}
   else{const c=extraCpus[idx];const cancel=Math.min(c.pending,oj);c.pending-=cancel;oj-=cancel;distributeOjama(idx,oj)}
@@ -1153,7 +1165,7 @@ function activateSkill(side,idx){
  const hitOpponents=(fn)=>{for(const d of opps)fn(d)};
  const oppBoardChanged=[];
  const hitOppBoards=(fn)=>{for(const d of opps){fn(d,boardOfDesc(d));if(!oppBoardChanged.includes(d))oppBoardChanged.push(d)}};
- const addSelfGauge=(n)=>{if(side==='player'){skillGauge=Math.min(skillCostOf('player'),skillGauge+n);updateSkillUI()}
+ const addSelfGauge=(n)=>{if(side==='player'){const cap=skillCostOf('player'),before=skillGauge;skillGauge=Math.min(cap,skillGauge+n);if(before<cap&&skillGauge>=cap)sfx('skillFull');updateSkillUI()}
   else if(side==='cpu')cpuGauge=Math.min(skillCostOf('cpu'),cpuGauge+n);
   else extraCpus[idx].gauge=Math.min(skillCostOf('extra',idx),(extraCpus[idx].gauge||0)+n)};
  const cutPending=(n)=>{if(side==='player')pendingPlayer=Math.max(0,pendingPlayer-n);
@@ -1805,7 +1817,7 @@ async function settleAndClear(epoch=matchEpoch){
   const groupBonus=groups.reduce((s,g)=>s+Math.max(0,g.cells.length-4),0);
   const colorBonus=[0,0,3,6,12,24][groups.length]??24;
   const gained=cells.length*10*Math.max(1,chainBonus+groupBonus+colorBonus);
-  score+=gained;let cancelAmt=0;if(cpuOn){let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('player'));cancelAmt=Math.min(pendingPlayer,oj);pendingPlayer-=cancelAmt;oj-=cancelAmt;if(cancelAmt>0)showCancel();if(onlineOn){if(oj>0)netSend({t:'ojama',n:oj,extra:[]})}else if(cpuTotalPlayers>2)distributeOjama('player',oj);else pendingCpu=Math.min(180,pendingCpu+oj);updateOjamaBar()}
+  score+=gained;let cancelAmt=0;if(cpuOn){let oj=ojamaFrom(gained,fireMultOf('player'),chain);cancelAmt=Math.min(pendingPlayer,oj);pendingPlayer-=cancelAmt;oj-=cancelAmt;if(cancelAmt>0)showCancel();if(onlineOn){if(oj>0)netSend({t:'ojama',n:oj,extra:[]})}else if(cpuTotalPlayers>2)distributeOjama('player',oj);else pendingCpu=Math.min(180,pendingCpu+oj);updateOjamaBar()}
   if(!skillResolving)gainGauge('player',3+cells.length*0.9+(chain-1)*4.5+cancelAmt*0.9);
   for(const[x,y]of cells)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
    const nx=x+dx,ny=y+dy;
@@ -1831,7 +1843,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.10.1';
+const GAME_VERSION='1.11.0';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1841,6 +1853,8 @@ function marginDivisor(){return MARGIN_STEPS[marginLevel]}
 const OJAMA_COUNT_MULT=[0,1,1,1.6,2.2,2.9,3.8];
 function alivePlayerCount(){try{if(onlineOn)return Math.max(2,netAliveList().length);if(cpuOn)return Math.max(2,cpuAliveCount())}catch(e){}return 2}
 function ojamaDivisor(){const n=Math.min(6,alivePlayerCount());return Math.round(marginDivisor()*OJAMA_COUNT_MULT[n])}
+// 1連鎖でも最低おじゃま1個（開幕1連鎖4消し=40点/120=0だった）。人数補正・マージンは従来通り
+function ojamaFrom(gained,mult,chain){const oj=Math.floor(gained/ojamaDivisor()*(mult||1));return chain===1&&gained>0?Math.max(1,oj):oj}
 function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now():0;marginPauseAt=0;marginShownSec=-1;updateOjamaBar(true)}
 function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='';el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
 function tickMargin(now){if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner()}}
@@ -2010,7 +2024,7 @@ async function cpuTurn(){
    gravityOn(cpuBoard);drawCpu();await sleep(CPU_CHAIN_SLEEP[2]);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}
   }
   cpuScore+=gained;
-  if(gained>0){let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('cpu'));const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();gainGauge('cpu',3+cpuCellsCleared*0.9+(chain-1)*4.5+cancel*0.9);if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
+  if(gained>0){let oj=ojamaFrom(gained,fireMultOf('cpu'),chain);const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();gainGauge('cpu',3+cpuCellsCleared*0.9+(chain-1)*4.5+cancel*0.9);if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
   if(pendingCpu>0){pendingCpu=await animateCpuOjama(pendingCpu,epoch);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}drawCpu()}
   if(cpuBoard[HIDDEN][2]!==-1||cpuBoard[HIDDEN-1][2]!==-1){cpuLose();cpuBusy=false;return}
   cpuSpawn();drawCpu();
@@ -2119,7 +2133,7 @@ function extraCpuTick(){
    if(best.chain>0){
     if(best.chain>=2)oppSay(c.char,best.chain,true,best.chain);
     const gained=best.score||0;c.score+=gained;
-    let oj=Math.floor(gained/ojamaDivisor()*fireMultOf('extra',idx));
+    let oj=ojamaFrom(gained,fireMultOf('extra',idx),best.chain);
     const cancel=Math.min(c.pending,oj);c.pending-=cancel;oj-=cancel;
     gainGauge('extra',3+(best.cleared||0)*0.9+(best.chain-1)*4.5+cancel*0.9,idx);
     distributeOjama(idx,oj);
@@ -2345,8 +2359,9 @@ cv.addEventListener('pointercancel',()=>{touch=null;soft=false});
 $('guideBtn').onclick=()=>{guideOn=!guideOn;$('guideBtn').textContent='ガイド：'+(guideOn?'ON':'OFF');computeGuide();draw()};
 $('cpuBtn').onclick=()=>{netLeave();teamMode=false;updateTeamBadge();ruleMode='normal';updateSkillUI();matchEpoch++;cpuBusy=false;clearInterval(cpuTimer);clearInterval(extraTimer);extraCpus=[];cpuTotalPlayers=2;$('multiBox').classList.add('hidden');cpuOn=false;resetMargin(false);$('cpuBox').classList.add('hidden');state='title';$('title').style.display='flex';showScreen('title')};
 // Build character select from CHARACTERS so all 10 appear.
-(function(){const box=$('charSelect');box.innerHTML='';CHARACTERS.forEach((c,i)=>{const b=document.createElement('button');b.dataset.char=i;if(i===charIndex)b.classList.add('selected');b.innerHTML='<img class="'+(c.img?'':'charLoading')+'" src="'+(c.img||CHAR_PLACEHOLDER)+'" alt="'+c.name+'">'+c.name+(c.desc?'<br><small>'+c.desc+'</small>':'');box.appendChild(b)})})();
+(function(){const box=$('charSelect');box.innerHTML='';CHARACTERS.forEach((c,i)=>{const b=document.createElement('button');b.dataset.char=i;if(i===charIndex)b.classList.add('selected');b.innerHTML='<span class="others"></span><img class="'+(c.img?'':'charLoading')+'" src="'+(c.img||CHAR_PLACEHOLDER)+'" alt="'+c.name+'">'+c.name+(c.desc?'<br><small>'+c.desc+'</small>':'');box.appendChild(b)})})();
 document.querySelectorAll('#charSelect button').forEach(btn=>btn.onclick=()=>{
+ if(onlineOn&&myReady)return; // 準備完了後はキャラ変更ロック
  charIndex=Number(btn.dataset.char);
  document.querySelectorAll('#charSelect button').forEach(b=>b.classList.toggle('selected',b===btn));
  const me=CHARACTERS[charIndex];$('chara').src=me.img||CHAR_PLACEHOLDER;$('chara').classList.toggle('charLoading',!me.img);const ec=CHARACTERS[(charIndex+1)%CHARACTERS.length];$('cpuChara').src=ec.img||CHAR_PLACEHOLDER;$('cpuChara').classList.toggle('charLoading',!ec.img);$('cpuChara').alt=ec.name;$('cpuLabel').textContent='CPU '+ec.name;$('charaName').textContent=me.name;loadCharAsset(charIndex);
@@ -2399,14 +2414,34 @@ function renderTeamPanel(){
  $('teamToggleBtn').onclick=()=>{ensureAudio();selTeamMode=!selTeamMode;renderTeamPanel()};
  panel.querySelectorAll('[data-team-slot]').forEach(b=>b.onclick=()=>{ensureAudio();const i=Number(b.dataset.teamSlot);cpuTeamAssign[i]=cpuTeamAssign[i]===0?1:0;renderTeamPanel()});
 }
-function setMyTeam(tm){netTeamTouched=true;myTeam=tm;playerTeam=tm;const me=netPlayers.get(netId);if(me)me.team=tm;netSendUpdate();renderTeamPanel();renderOnlineLobby()}
+function setMyTeam(tm){if(onlineOn&&myReady)return;netTeamTouched=true;myTeam=tm;playerTeam=tm;const me=netPlayers.get(netId);if(me)me.team=tm;netSendUpdate();renderTeamPanel();renderOnlineLobby()}
 // オンラインのルールはホストがキャラ選択ロビーで管理し、全員へ同期する
 function setNetRule(rule){if(!netIsHost||netPhase!=='lobby')return;netRule=rule;selRule=rule;updateSkillInfo();netBroadcastRoster();renderTeamPanel();renderOnlineLobby()}
 function setNetTeamMode(on){if(!netIsHost||netPhase!=='lobby')return;netTeamMode=!!on;if(netTeamMode&&!netTeamTouched)myTeam=0;playerTeam=myTeam;const me=netPlayers.get(netId);if(me)me.team=myTeam;netBroadcastRoster();renderTeamPanel();renderOnlineLobby()}
 // オンラインのキャラ選択ロビー: コード・全員のキャラ/チーム/準備完了・ホスト開始
+
+// ロビー: 他の人が選んでいるキャラ枠を自分の枠（ピンク）と違う色で表示
+const OTHER_COLORS=['#4dd0e1','#ffd54f','#7ee787','#c792ff','#ff9f43'];
+function renderCharFrames(){
+ const box=$('charSelect');if(!box)return;
+ box.classList.toggle('locked',!!(onlineOn&&myReady));
+ const others=new Map();
+ if(onlineOn){let k=0;for(const p of netPlayers.values()){if(p.id===netId||p.gone)continue;
+  if(!others.has(p.char))others.set(p.char,[]);
+  others.get(p.char).push(OTHER_COLORS[k++%OTHER_COLORS.length])}}
+ box.querySelectorAll('button').forEach(b=>{
+  const list=others.get(Number(b.dataset.char))||[];
+  b.classList.toggle('otherSel',list.length>0);
+  const badge=b.querySelector('.others');
+  if(badge){badge.style.display=list.length?'flex':'none';
+   badge.innerHTML=list.map(c=>'<i style="background:'+c+'"></i>').join('')+(list.length>1?'<span>×'+list.length+'</span>':'')}
+ });
+ const tp=$('teamPanel');
+ if(tp)tp.querySelectorAll('button').forEach(b=>b.classList.toggle('locked',!!(onlineOn&&myReady)));
+}
 function renderOnlineLobby(){
  const panel=$('onlineLobby');if(!panel)return;
- if(flowMode!=='online'||!onlineOn){panel.classList.add('hidden');panel.innerHTML='';return}
+ if(flowMode!=='online'||!onlineOn){panel.classList.add('hidden');panel.innerHTML='';renderCharFrames();return}
  panel.classList.remove('hidden');
  const list=[...netPlayers.values()].filter(p=>!p.gone);
  preloadAssets(list.map(p=>p.char),2);
@@ -2435,6 +2470,7 @@ function renderOnlineLobby(){
   html+='<div>ホストの開始を待ってる…</div>';
  }
  panel.innerHTML=html;
+ renderCharFrames();
  panel.querySelectorAll('[data-host-rule]').forEach(b=>b.onclick=()=>{ensureAudio();setNetRule(b.dataset.hostRule)});
  const htb=$('hostTeamBtn');if(htb)htb.onclick=()=>{ensureAudio();setNetTeamMode(!netTeamMode)};
  const hb=$('hostStartBtn');if(hb)hb.onclick=()=>{ensureAudio();hostStartMatch()};
@@ -2452,7 +2488,7 @@ $('charOkBtn').onclick=async()=>{ensureAudio();
   loadCharAsset(charIndex);
   myReady=!myReady;
   const me=netPlayers.get(netId);if(me){me.ready=myReady;me.char=charIndex;me.team=myTeam}
-  netSendUpdate();updateCharOkLabel();renderOnlineLobby();return;
+  netSendUpdate();updateCharOkLabel();renderOnlineLobby();renderCharFrames();return;
  }
  const mode=selMode;
  if(mode!=='solo'&&selTeamMode&&!teamValidOffline()){renderTeamPanel();return}
@@ -2819,7 +2855,7 @@ function netOnOwnLose(){
  netSend({t:'lose'});netSendState();
  if(netAliveList().length<=1){netCheckEnd();return}
  netSpectating=true;
- showSpectateMsg((teamMode?'脱落…味方を応援中！':'脱落…観戦中')+'<span style="font-size:16px">残り'+netAliveList().length+'人</span>');
+ showSpectateMsg((teamMode?'脱落…味方を応援中！':'脱落…観戦中')+'<span style="font-size:16px">残り'+netAliveList().length+'人'+(netIsHost?'（ホストなので部屋は維持中。決着後に再戦／ロビーへ戻れるよ）':'')+'</span>');
 }
 function netCheckEnd(){
  if(netOver||!netStarted)return;

@@ -1334,7 +1334,7 @@ function activateSkill(side,idx){
  return true;
 }
 function usePlayerSkill(){
- if(!skillOn()||state!=='play'||fxActive(fxUntil.freeze))return false;
+ if(!skillOn()||(state!=='play'&&!waitingOjamaDrop)||fxActive(fxUntil.freeze))return false; // 相手連鎖の落下待ち中も手動スキル可
  if(skillTypeOf('player')==='auto')return false; // auto skills fire on their own
  return activateSkill('player');
 }
@@ -1795,11 +1795,16 @@ async function lockPiece(){
  piece=null;draw();
  await settleAndClear(epoch);if(epoch!==matchEpoch)return;
  // 相手が連鎖中はおじゃまを落とさない（連鎖終了を待ってから予告分を落とす）
- while(cpuOn&&pendingPlayer>0&&opponentChainActive()){await sleep(100);if(epoch!==matchEpoch)return}
- // 自動スキルはおじゃま落下前に発動し、予告消去が間に合うようにする
- if(cpuOn&&maybeAutoSkill('player',undefined,true)){skillResolving=true;try{await settleAndClear(epoch)}finally{skillResolving=false}if(epoch!==matchEpoch)return;
-  while(cpuOn&&pendingPlayer>0&&opponentChainActive()){await sleep(100);if(epoch!==matchEpoch)return}}
- if(cpuOn&&pendingPlayer>0){pendingPlayer=await animateOjama(pendingPlayer,epoch);if(epoch!==matchEpoch)return;draw();await sleep(120)}
+ waitingOjamaDrop=true;
+ try{
+  while(cpuOn&&pendingPlayer>0&&opponentChainActive()){await sleep(100);if(epoch!==matchEpoch)return}
+  // 落下待ち中に撃った手動スキル等の盤面変化を解決してから落とす
+  skillResolving=true;try{await settleAndClear(epoch)}finally{skillResolving=false}if(epoch!==matchEpoch)return;
+  // 自動スキルはおじゃま落下前に発動し、予告消去が間に合うようにする
+  if(cpuOn&&maybeAutoSkill('player',undefined,true)){skillResolving=true;try{await settleAndClear(epoch)}finally{skillResolving=false}if(epoch!==matchEpoch)return;
+   while(cpuOn&&pendingPlayer>0&&opponentChainActive()){await sleep(100);if(epoch!==matchEpoch)return}}
+ }finally{waitingOjamaDrop=false}
+ if(cpuOn&&pendingPlayer>0){const before=pendingPlayer,remain=await animateOjama(before,epoch);pendingPlayer=Math.max(0,pendingPlayer-(before-remain));if(epoch!==matchEpoch)return;draw();await sleep(120)}
  if(board[HIDDEN-1][2]!==-1||board[HIDDEN][2]!==-1){gameOver();return}
  state='play';spawn();draw();
 }
@@ -1871,7 +1876,7 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.12.1';
+const GAME_VERSION='1.12.2';
 const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
@@ -1887,7 +1892,7 @@ function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now(
 function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='';el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
 function tickMargin(now){if(!cpuOn||!marginStartedAt||state==='over'||state==='title'||state==='pause')return;const sec=(now-marginStartedAt)/1000;let lv=0;if(sec>=96)lv=Math.min(5,1+Math.floor((sec-96)/16));if(lv>marginLevel){marginLevel=lv;showMarginBanner()}}
 let cpuOn=false,cpuLevel=2,onlineOn=false,cpuBoard=null,cpuQueue=[],cpuPiece=null,cpuTimer=null,cpuScore=0,pendingPlayer=0,pendingCpu=0,cpuBusy=false,mainCpuCrushCd=0;
-let oppChainUntil=0; // online: opponent chain still resolving until this time
+let oppChainUntil=0,waitingOjamaDrop=false; // online: opponent chain still resolving until this time
 function opponentChainActive(){if(performance.now()<oppChainUntil)return true;if(cpuBusy)return true;return extraCpus.some(c=>c.alive&&c.chainUntil&&performance.now()<c.chainUntil)}
 let cpuVisual=null,cpuFlash=new Set(),cpuLanded=new Map(),cpuParticles=[],cpuFallingOjama=[];const CPU_CELL=30;
 const cpuCv=document.getElementById('cpuCv'),cpuCtx=cpuCv.getContext('2d');
@@ -2055,8 +2060,9 @@ async function cpuTurn(){
   }
   cpuScore+=gained;
   if(gained>0){let oj=ojamaFrom(gained,fireMultOf('cpu'),chain);const cancel=Math.min(pendingCpu,oj);pendingCpu-=cancel;oj-=cancel;if(cancel>0)showCancel();gainGauge('cpu',3+cpuCellsCleared*0.9+(chain-1)*4.5+cancel*0.9);if(cpuTotalPlayers>2)distributeOjama('main',oj);else{pendingPlayer=Math.min(180,pendingPlayer+oj);if(oj>0)sfx('ojamaWarn')}updateOjamaBar()}
+  maybeAutoSkill('cpu'); // 自動スキルはおじゃま落下前に発動
   while(pendingCpu>0&&state==='resolve'){await sleep(100);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}}
-  if(pendingCpu>0){pendingCpu=await animateCpuOjama(pendingCpu,epoch);if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}drawCpu()}
+  if(pendingCpu>0){const before=pendingCpu,remain=await animateCpuOjama(before,epoch);pendingCpu=Math.max(0,pendingCpu-(before-remain));if(epoch!==matchEpoch||!cpuOn){cpuBusy=false;return}drawCpu()}
   if(cpuBoard[HIDDEN][2]!==-1||cpuBoard[HIDDEN-1][2]!==-1){cpuLose();cpuBusy=false;return}
   cpuSpawn();drawCpu();
  }
@@ -2172,6 +2178,7 @@ function extraCpuTick(){
     distributeOjama(idx,oj);
    }
   }
+  maybeAutoSkill('extra',idx); // 自動スキルはおじゃま落下前に発動
   if(c.pending>0&&state!=='resolve')c.pending=dropOjama(c.board,c.pending); // プレイヤー連鎖中は落とさない
   if(c.board[HIDDEN][2]!==-1||c.board[HIDDEN-1][2]!==-1){c.alive=false;cpuMultiCheckEnd()}
  });

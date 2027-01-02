@@ -520,6 +520,8 @@ small{opacity:.75;margin-top:4px;font-size:11px;text-align:center;line-height:1.
 #storyList{display:flex;flex-direction:column;gap:8px;align-items:center}
 #storyList button{width:min(420px,92vw);position:relative}
 #storyList button.storyCleared{border-color:#ffe36e;box-shadow:0 0 0 3px #f6a94e,4px 4px 0 #000}
+#storyList .diffStars{display:inline-block;color:#c2185b;font-size:17px;letter-spacing:2px;text-shadow:1px 1px 0 #fff8;margin-left:8px;vertical-align:middle}
+#storyList .diffStars .off{color:#24113d33;text-shadow:none}
 #storyList .clearBadge{display:inline-block;background:linear-gradient(180deg,#ffe36e,#f6a94e);color:#24113d;font-weight:1000;font-size:13px;padding:2px 10px;border:2px solid #24113d;margin-left:8px;vertical-align:middle}
 #storyStage{position:relative;width:min(720px,96vw);height:min(52vh,460px);border:4px solid #24113d;box-shadow:6px 6px 0 #000a;overflow:hidden;background:#2b2144}
 #storyBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -1613,8 +1615,9 @@ function triggerChain(b){
 const CPU_BRAIN={
  2:{lookahead:1,beam:[8,8],weights:[0.55],noise:14000,potential:1.2,form:4,fire5:30,fire4:28,fire3:38,smallPenalty:18000,crushThreat:4,crushOj:3,incomingFire:12,triggerMult:2600},
  3:{lookahead:2,beam:[14,12,18],weights:[0.8,0.55],noise:0,potential:1.8,form:6,fire5:14,fire4:18,fire3:24,smallPenalty:6000,crushThreat:3,crushOj:1,incomingFire:5,triggerMult:4200},
- // level 4: story final only. Same placement speed, smarter brain.
- 4:{lookahead:2,beam:[20,16,24],weights:[0.85,0.6],noise:0,potential:2.0,form:7,fire5:12,fire4:16,fire3:22,smallPenalty:5000,crushThreat:3,crushOj:1,incomingFire:4,triggerMult:5200}
+ // level 4/5: story high difficulty. Same placement speed, smarter brain.
+ 4:{lookahead:2,beam:[20,16,24],weights:[0.85,0.6],noise:0,potential:2.0,form:7,fire5:12,fire4:16,fire3:22,smallPenalty:5000,crushThreat:3,crushOj:1,incomingFire:4,triggerMult:5200},
+ 5:{lookahead:2,beam:[26,20,30],weights:[0.9,0.65],noise:0,potential:2.2,form:8,fire5:10,fire4:14,fire3:20,smallPenalty:4000,crushThreat:3,crushOj:1,incomingFire:3,triggerMult:6500}
 };
 function strongValue(sim,ctx,prof){
  prof=prof||CPU_BRAIN[3];
@@ -1626,7 +1629,7 @@ function strongValue(sim,ctx,prof){
  if(b[HIDDEN][2]!==-1)value-=400000;
  for(let x=0;x<COLS;x++){const h=columnHeight(b,x);if(h>7)value-=(h-7)*(h-7)*900}
  if(maxH>=12)value-=90000;else if(maxH>=11)value-=22000;else if(maxH>=10)value-=7000;
- const oj=Math.floor((sim.score||0)/120);
+ const oj=Math.floor((sim.score||0)/90);
  const critical=maxH>=12||columnHeight(b,2)>=11;
  const danger=critical||maxH>=11||filled>=54||columnHeight(b,2)>=10;
  // Fire-now situations: dying, heavy incoming to cancel, or crushing a
@@ -1891,8 +1894,8 @@ function spawnParticles(cells){if(particles.length>120)particles.splice(0,partic
 const CPU_INTERVAL_MS=1200; // ms between CPU placements (all levels, main + extras)
 const CPU_FALL_MS=400; // falling animation duration (all levels)
 const CPU_CHAIN_SLEEP=[150,240,180]; // landing / flash / gravity waits (all levels)
-const GAME_VERSION='1.14.2';
-const MARGIN_STEPS=[120,105,90,75,60,45]; // ojama divisor by margin level (2-player base)
+const GAME_VERSION='1.15.0';
+const MARGIN_STEPS=[90,78,66,56,47,40]; // ojama divisor by margin level (2-player base, 90pt/ojama)
 let marginLevel=0,marginStartedAt=0,marginPauseAt=0,marginShownSec=-1;
 function marginDivisor(){return MARGIN_STEPS[marginLevel]}
 // Firepower scaling by alive player count: 2P base, gradually weaker from 3P up
@@ -1901,7 +1904,7 @@ function marginDivisor(){return MARGIN_STEPS[marginLevel]}
 const OJAMA_COUNT_MULT=[0,1,1,1.6,2.2,2.9,3.8];
 function alivePlayerCount(){try{if(onlineOn)return Math.max(2,netAliveList().length);if(cpuOn)return Math.max(2,cpuAliveCount())}catch(e){}return 2}
 function ojamaDivisor(){const n=Math.min(6,alivePlayerCount());return Math.round(marginDivisor()*OJAMA_COUNT_MULT[n])}
-// 1連鎖でも最低おじゃま1個（開幕1連鎖4消し=40点/120=0だった）。人数補正・マージンは従来通り
+// 1連鎖でも最低おじゃま1個（開幕1連鎖4消し=40点）。人数補正・マージンは従来通り
 function ojamaFrom(gained,mult,chain){const oj=Math.floor(gained/ojamaDivisor()*(mult||1));return chain===1&&gained>0?Math.max(1,oj):oj}
 function resetMargin(start){marginLevel=0;marginStartedAt=start?performance.now():0;marginPauseAt=0;marginShownSec=-1;updateOjamaBar(true)}
 function showMarginBanner(){try{const el=$('marginFx');el.querySelector('.ms').textContent='';el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}catch(e){}}
@@ -2586,7 +2589,7 @@ $('skillBtn').onclick=()=>{ensureAudio();usePlayerSkill()};
 
 // Story data inserted into index.html (also used for voice generation)
 const STORIES=[
-{hero:0,slug:'lulu',title:'ルル編「星祭りの落とし物」',intro:'星魔法使いルルと、ふにふにたちの星祭り。',
+{hero:0,slug:'lulu',difficulty:1,title:'ルル編「星祭りの落とし物」',intro:'星魔法使いルルと、ふにふにたちの星祭り。',
  stages:[
   {name:'第1話 メイド喫茶の星くず',opp:[13],allies:[],level:1,rule:'normal',
    pre:[[0,'今日はふにふに王国の星祭り！　朝から空がきらきらしてて、ふにふにたちもそわそわしてるよ'],[0,'まずは星くずキャンディ！　あれを食べなきゃ星祭りは始まらないんだから'],[13,'いらっしゃいませ、ご主人様♪　当店自慢の星くずキャンディ、焼きたてですよ'],[0,'わあ、ミミ！　そのバニー耳、今日はいつもよりぴょんぴょんしてない？'],[13,'星祭り実行委員を任されちゃいまして。でもキャンディは、連鎖対決に勝ったご主人様にしか渡せない決まりなんです'],[0,'えーっ、そんな決まりあったの？　…でも、ふにふにたちがもう盤面の前で待ってる'],[13,'ふふ、みんなやる気満々ですね。私もおもてなしの本気、見せちゃいます♪'],[0,'いいよ、受けて立つ！　負けたらキャンディなしなんて、絶対いやだもん'],[13,'では参ります、ご主人様。とびっきりの笑顔でお相手しますね！']],
@@ -2600,7 +2603,7 @@ const STORIES=[
   {name:'最終話 総司令と星の願い',opp:[17],allies:[],level:4,rule:'skill',
    pre:[[0,'軍の駐屯地…夜なのに明かりがいっぱい。ふにふにたち、静かにね'],[17,'止まりなさい、ルル。夜の駐屯地に忍び込むとは、いい度胸ね'],[0,'レジーナ！　最後の星のカケラ、ここにあるんでしょ？'],[17,'ええ、軍が管理しているわ。願いが叶うなんて、放っておけないでしょう'],[0,'レジーナにも願いがあるの？　どんな願いなの？'],[17,'国家機密よ。…でも、あなたの願いも聞かせなさい。星を完成させて、何を願うの？'],[0,'私の願いは、みんなと星祭りを楽しむこと。来年も、その次も、ずっと一緒に笑っていたいの'],[17,'いい覚悟ね。なら実力で奪ってみなさい。軍の本気、見せてあげるわ！']],
    post:[[17,'大勝利よ…。あなたの願い、認めてあげる。最後のカケラはあなたのものよ'],[0,'ありがとう、レジーナ！　見て、星が完成した！　空に帰っていく…'],[17,'ふふ、敬礼。星祭りの夜空に、あんなに大きな星が戻るなんてね'],[0,'願いはもう叶ってるのかも。だって、みんなここにいるんだもん'],[17,'来年も一緒に祝いましょう。今度は軍も、屋台を出すわ'],[13,'ご主人様、星くずキャンディのおかわりです♪　みんなの分、持ってきました'],[0,'やったー！　ふにふにたち、星空の下で大騒ぎだよ！']]}]},
-{hero:4,slug:'kaede',title:'カエデ編「紅葉の里の秘伝書」',intro:'くのいちカエデと、消えた秘伝書の行方。',
+{hero:4,slug:'kaede',difficulty:2,title:'カエデ編「紅葉の里の秘伝書」',intro:'くのいちカエデと、消えた秘伝書の行方。',
  stages:[
   {name:'第1話 扇子のからかい娘',opp:[12],allies:[],level:1,rule:'normal',
    pre:[[4,'里の秘伝書が盗まれたんや。蔵の鍵は無事やのに、中身だけ消えとる'],[4,'手がかりはこの扇子の香り…甘くて、ちょっと意地悪な香りやな'],[12,'あらあら、カエデちゃん。私の扇子を握りしめて、どうしたの？'],[4,'カグヤ！　やっぱりあんたの扇子やろ！　蔵の前で拾ったんやで'],[12,'あら、落としちゃってたのね。でも私を疑うなんて、からかいがいがあるわ'],[4,'笑ってごまかすなや！　秘伝書、どこに隠したんや！'],[12,'疑いを晴らすには、連鎖対決で私に勝つことね。勝てたら本当のことを話してあげる'],[4,'上等や！　うちの連鎖で、扇子ごと吹き飛ばしたる！']],
@@ -2614,7 +2617,7 @@ const STORIES=[
   {name:'最終話 里長との最終試練',opp:[8],allies:[],level:4,rule:'skill',
    pre:[[4,'里長の家や。こんな夜中に、ふにふにたちが庭で待っとる…'],[8,'カエデ、よく来ました。秘伝書はここにあります。ずっと守ってきました'],[4,'ピコ！？　あんたが里長やったんか！　ロボットやのに！'],[8,'里の記録を何百年も守るのが、私の役目です。扇子も、夜会も、診療所も、すべて試練でした'],[4,'全部あんたの仕掛けやったんやな…。カグヤもヴィオラもメルも、グルやったんか'],[8,'伝説の演算。連鎖で私を超えた者だけが、秘伝書を開けます'],[4,'上等や！　世界一のくのいちの本気、見せたる！　秘伝書はうちが開くんや！'],[8,'では開始します。カエデ、あなたの連鎖、記録させてください']],
    post:[[8,'完全勝利です。秘伝書は、あなたのもの。開いてみてください'],[4,'開いてみるで…「秘伝は、仲間と笑うこと」…なんや、それ'],[8,'里の宝は、ふにふにたちとの絆。何百年も、ずっと同じことが書かれています'],[4,'はぁ…大騒ぎして損したわ。でも、悪くない試練やったな'],[12,'あらあら、カエデちゃん。無事に継承できたみたいね'],[15,'おめでとう、カエデ。脈も落ち着いてきたね'],[4,'ふふん、ええ試練やったわ。これからも里を守るで、みんなでな！']]}]},
-{hero:6,slug:'mochi',title:'モチ編「月までぴょん！」',intro:'ロップイヤーうさぎモチと、月への大ジャンプ。',
+{hero:6,slug:'mochi',difficulty:3,title:'モチ編「月までぴょん！」',intro:'ロップイヤーうさぎモチと、月への大ジャンプ。',
  stages:[
   {name:'第1話 三毛猫と魚市場',opp:[7],allies:[],level:1,rule:'normal',
    pre:[[6,'月まで跳ぶには、月のカケラを集めなきゃなの！　4つ集めると、跳ぶ力が満ちるんだって'],[6,'最初のカケラの匂いは…魚市場？　お魚の匂いと混ざってるの'],[7,'にゃはは！　モチ、魚市場に何の用にゃ？　あたしの縄張りにゃ'],[6,'ミケ、月のカケラがここに落ちてない？　きらきら光るやつなの'],[7,'ああ、あれにゃ。魚の群れに混ざって落ちてきたにゃ。今はあたしの宝物にゃ'],[6,'お願い、返してほしいの！　月まで跳びたいの！'],[7,'欲しけりゃ連鎖対決にゃ。魚市場ごと相手でも、負けないにゃ！'],[6,'ぴょん！　耳が揺れるけど、負けないの！　いくよ、ミケ！']],
@@ -2637,6 +2640,12 @@ function saveStoryProgress(slug,cleared){try{const p=storyProgress();p[slug]=Mat
 function storyClearFlags(){try{return JSON.parse(localStorage.getItem('funifuni_story_clear')||'{}')}catch(e){return{}}}
 function saveStoryClear(slug){try{const f=storyClearFlags();f[slug]=true;localStorage.setItem('funifuni_story_clear',JSON.stringify(f))}catch(e){}}
 function isStoryCleared(slug){return !!storyClearFlags()[slug]||(storyProgress()[slug]||0)>=4}
+// ストーリー難易度は星5段階。編のdifficulty(1-5)と話数からCPU思考レベルを決める。
+// 配置速度は全レベル共通1200ms。★4・★5の編はdifficultyを足すだけで追加できる。
+const STORY_DIFFICULTY_LEVELS={1:[1,1,2,3],2:[1,2,3,4],3:[2,3,4,5],4:[3,4,5,5],5:[4,5,5,5]};
+function storyDifficulty(st){return Math.min(5,Math.max(1,st.difficulty||1))}
+function storyCpuLevel(st,stage){const lv=STORY_DIFFICULTY_LEVELS[storyDifficulty(st)];return lv[Math.min(stage,lv.length-1)]}
+function storyStars(st){const d=storyDifficulty(st);return '<span class="diffStars" aria-label="難易度 星'+d+'">'+'★'.repeat(d)+'<span class="off">'+'★'.repeat(5-d)+'</span></span>'}
 function renderStoryList(){
  const box=$('storyList');if(!box)return;box.innerHTML='';
  const prog=storyProgress();
@@ -2645,7 +2654,7 @@ function renderStoryList(){
   const cleared=prog[st.slug]||0;
   const done=isStoryCleared(st.slug);
   if(done)b.classList.add('storyCleared');
-  b.innerHTML=st.title+(done?'<span class="clearBadge">★ クリア済み</span>':'')+'<br><small>'+st.intro+'（全4話'+(done?'・エンディング到達・第1話から':cleared>0?'・第'+(cleared+1)+'話から':'')+'）</small>';
+  b.innerHTML=st.title+storyStars(st)+(done?'<span class="clearBadge">★ クリア済み</span>':'')+'<br><small>'+st.intro+'（全4話'+(done?'・エンディング到達・第1話から':cleared>0?'・第'+(cleared+1)+'話から':'')+'）</small>';
   b.onclick=()=>{ensureAudio();startStory(i,done?0:Math.min(cleared,3))};
   box.appendChild(b);
  });
@@ -2747,7 +2756,7 @@ async function startStoryBattle(){
  selRule=sg.rule;ruleMode=sg.rule;
  selTeamMode=sg.allies.length>0;
  cpuTeamAssign=[0,...sg.opp.map(()=>1),...sg.allies.map(()=>0),1,0,1].slice(0,6);
- cpuLevel=sg.level;
+ cpuLevel=storyCpuLevel(st,storyStage);
  await ensureCharAssets([st.hero,...preset]);
  const me=CHARACTERS[charIndex];$('chara').src=me.img||CHAR_PLACEHOLDER;$('chara').alt=me.name;$('chara').classList.toggle('charLoading',!me.img);$('charaName').textContent=me.name;$('speech').textContent=me.lines[0];
  document.querySelectorAll('#charSelect button').forEach((b,j)=>b.classList.toggle('selected',j===charIndex));
@@ -2776,7 +2785,7 @@ function showStoryResult(win){
 $('storyBtn').onclick=()=>{ensureAudio();flowMode='offline';renderStoryList();showScreen('storySelect')};
 $('storyBox').onclick=()=>{ensureAudio();advanceStory()};
 $('storySkipBtn').onclick=()=>{ensureAudio();storyLineIdx=storyLines.length-1;advanceStory()};
-window.__story={state:()=>({active:storyActive,idx:storyIdx,stage:storyStage,phase:storyPhase,line:storyLineIdx,screen:titleScreen,progress:storyProgress(),clear:storyClearFlags()}),
+window.__story={state:()=>({active:storyActive,idx:storyIdx,stage:storyStage,phase:storyPhase,line:storyLineIdx,screen:titleScreen,difficulty:storyDifficulty(STORIES[storyIdx]),cpuLevel,progress:storyProgress(),clear:storyClearFlags()}),
  start:(i,s)=>startStory(i,s||0),advance:()=>advanceStory()};
 
 // ---- Gamepad: DualShock 4 (USB/Bluetooth) via Gamepad API ----
